@@ -1,0 +1,126 @@
+﻿@model List<DoAn_CauLong.ViewModels.CartItemViewModel>
+
+@{
+    ViewBag.Title = "Giỏ hàng của bạn (DB)";
+    // Tính tổng tiền trực tiếp trong View
+    decimal total = Model?.Sum(i => i.ThanhTien) ?? 0;
+}
+
+<h2>🛍️ Giỏ hàng của bạn</h2>
+<hr />
+
+@if (Model == null || !Model.Any())
+{
+    <div class="alert alert-info">
+        Giỏ hàng của bạn hiện đang trống. <a href="@Url.Action("Index", "Home")">Tiếp tục mua sắm</a>.
+    </div>
+}
+else
+{
+    <table class="cart-table table">
+        <thead>
+            <tr>
+                <th>Ảnh</th>
+                <th>Sản phẩm</th>
+                <th>Tùy chọn</th>
+                <th>Đơn giá</th>
+                <th>Số lượng</th>
+                <th>Thành tiền</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in Model)
+            {
+                <tr>
+                    <td>
+                        <img src="/Content/images/@item.HinhAnh"
+                             alt="@item.TenSanPham"
+                             class="cart-item-img"
+                             style="width: 80px; height: auto; object-fit: contain; border-radius: 4px;" />
+                    </td>
+                    <td>@item.TenSanPham</td>
+                    <td>
+                        Màu: @item.TenMau <br />
+                        Size: @item.TenSize
+                    </td>
+                    <td>@item.GiaBan.ToString("N0") đ</td>
+                    <td>
+                        <input type="number" value="@item.SoLuong" min="1" max="@item.SoLuongTon"
+                               data-cart-id="@item.MaGioHang" style="width: 70px;"
+                               onchange="updateCartQuantity(this);" />
+                    </td>
+                    <td class="cart-line-total">@item.ThanhTien.ToString("N0") đ</td>
+                    <td>
+                        <a href="@Url.Action("RemoveFromCart", "Home", new { maGioHang = item.MaGioHang })" class="btn btn-sm btn-danger">Xóa</a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <div class="cart-summary" style="text-align: right; margin-top: 20px;">
+        <h3>Tổng tiền giỏ hàng: <span id="cart-total" style="color: #f36f21;">@total.ToString("N0") đ</span></h3>
+        <a href="@Url.Action("Checkout", "DonHang")" class="btn btn-primary btn-checkout" style="background-color: #f36f21; border-color: #f36f21; padding: 10px 20px;">
+            Tiến hành Thanh toán
+        </a>
+    </div>
+}
+
+@Html.AntiForgeryToken()
+<div id="cart-update-message" class="small mt-2" aria-live="polite"></div>
+
+<script>
+    async function updateCartQuantity(inputElement) {
+        const quantity = parseInt(inputElement.value, 10);
+        const previousQuantity = inputElement.defaultValue;
+        const messageElement = document.getElementById('cart-update-message');
+        const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+        if (!Number.isInteger(quantity) || quantity < 1) {
+            inputElement.value = previousQuantity;
+            messageElement.textContent = 'Số lượng phải ít nhất là 1.';
+            messageElement.className = 'small mt-2 text-danger';
+            return;
+        }
+
+        inputElement.disabled = true;
+        messageElement.textContent = 'Đang cập nhật...';
+        messageElement.className = 'small mt-2 text-muted';
+
+        try {
+            const body = new URLSearchParams({
+                __RequestVerificationToken: token,
+                maGioHang: inputElement.dataset.cartId,
+                soLuong: quantity
+            });
+            const response = await fetch('@Url.Action("UpdateCartQuantity", "Home")', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+                body: body.toString(),
+                credentials: 'same-origin'
+            });
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                inputElement.value = result.soLuong || previousQuantity;
+                messageElement.textContent = result.message || 'Không cập nhật được số lượng.';
+                messageElement.className = 'small mt-2 text-danger';
+                return;
+            }
+
+            inputElement.defaultValue = result.soLuong;
+            inputElement.value = result.soLuong;
+            inputElement.closest('tr').querySelector('.cart-line-total').textContent = result.thanhTien;
+            document.getElementById('cart-total').textContent = result.tongTien;
+            messageElement.textContent = 'Đã cập nhật số lượng.';
+            messageElement.className = 'small mt-2 text-success';
+        } catch (error) {
+            inputElement.value = previousQuantity;
+            messageElement.textContent = 'Không kết nối được máy chủ. Vui lòng thử lại.';
+            messageElement.className = 'small mt-2 text-danger';
+        } finally {
+            inputElement.disabled = false;
+        }
+    }
+</script>

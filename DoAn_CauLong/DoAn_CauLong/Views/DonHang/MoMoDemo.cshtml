@@ -1,0 +1,176 @@
+﻿@model DoAn_CauLong.Models.DonHang
+@{
+    Layout = null;
+    ViewBag.Title = "Cổng thanh toán MoMo";
+}
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewBag.Title</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; color: #252525; background: #fff; font-family: Arial, Helvetica, sans-serif; }
+        .gateway-header { height: 54px; display: flex; align-items: center; padding: 0 24px; border-bottom: 1px solid #e7e7e7; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+        .gateway-brand { display: flex; align-items: center; gap: 10px; color: #555; font-size: 13px; }
+        .gateway-brand img { width: 32px; height: 32px; object-fit: contain; }
+        .demo-badge { margin-left: 8px; padding: 3px 7px; border-radius: 10px; color: #a50064; background: #fce6f2; font-size: 10px; font-weight: 700; letter-spacing: .4px; }
+        .gateway-main { display: grid; grid-template-columns: 265px minmax(0, 1fr); gap: 20px; width: min(100% - 32px, 1010px); margin: 20px auto 0; align-items: start; }
+        .order-column { display: flex; flex-direction: column; gap: 10px; }
+        .order-card { padding: 17px 18px; border: 1px solid #eee; border-radius: 6px; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.04); }
+        .order-card h1 { margin: 0 0 14px; font-size: 16px; font-weight: 700; }
+        .order-row { padding: 9px 0; border-bottom: 1px solid #eee; }
+        .order-row:last-child { border-bottom: 0; padding-bottom: 1px; }
+        .order-label { display: block; margin-bottom: 5px; color: #888; font-size: 12px; }
+        .order-value { display: block; color: #333; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+        .order-amount { font-size: 20px; }
+        .expiry-card { padding: 13px 10px; border-radius: 6px; color: #ad3977; background: #fff0f6; text-align: center; }
+        .expiry-title { margin-bottom: 8px; font-size: 12px; }
+        .expiry-clock { display: flex; justify-content: center; gap: 8px; }
+        .expiry-unit { min-width: 47px; padding: 5px 7px; border-radius: 5px; background: #f8dfeb; font-size: 17px; font-weight: 700; }
+        .expiry-unit small { display: block; margin-top: 1px; font-size: 9px; font-weight: 400; }
+        .back-form { text-align: center; }
+        .back-button { padding: 5px 12px; border: 0; color: #a50064; background: transparent; cursor: pointer; font-size: 12px; }
+        .qr-panel { position: relative; min-height: 358px; padding: 18px 18px 15px; overflow: hidden; border-radius: 6px; color: #fff; background: #d4148e; text-align: center; box-shadow: 0 3px 10px rgba(130,0,78,.16); }
+        .qr-panel::before { position: absolute; top: 54px; left: 24px; width: 95px; height: 95px; border: 1px solid rgba(255,255,255,.12); transform: rotate(45deg); content: ""; }
+        .qr-panel::after { position: absolute; right: 22px; top: 30px; width: 115px; height: 80px; opacity: .13; background-image: radial-gradient(#fff 1px, transparent 1px); background-size: 6px 6px; content: ""; }
+        .qr-heading { position: relative; z-index: 1; margin: 0 0 16px; font-size: 18px; font-weight: 600; }
+        .qr-frame { position: relative; z-index: 1; width: 194px; height: 194px; margin: 0 auto 12px; padding: 9px; border: 4px solid #fff; border-radius: 12px; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.16); }
+        .qr-image { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+        .qr-center-logo { position: absolute; top: 50%; left: 50%; width: 34px; height: 34px; padding: 3px; border-radius: 5px; background: #fff; object-fit: contain; transform: translate(-50%, -50%); }
+        .scan-instruction { position: relative; z-index: 1; max-width: 390px; margin: 0 auto 6px; font-size: 12px; line-height: 1.45; }
+        .scan-icon { width: 15px; height: 15px; margin-right: 4px; vertical-align: -3px; fill: none; stroke: #fff; stroke-width: 2; }
+        .help-line { position: relative; z-index: 1; margin: 7px 0 5px; font-size: 11px; }
+        .help-line a { color: #fff; font-weight: 700; text-decoration: underline; }
+        .wait-line { position: relative; z-index: 1; margin: 7px 0 9px; font-size: 12px; }
+        .spinner { display: inline-block; width: 13px; height: 13px; margin-right: 5px; vertical-align: -2px; border: 2px dotted #fff; border-radius: 50%; animation: spin 1s linear infinite; }
+        @@keyframes spin { to { transform: rotate(360deg); } }
+        .action-line { position: relative; z-index: 1; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+        .demo-button { padding: 8px 13px; border: 1px solid #fff; border-radius: 4px; color: #a50064; background: #fff; cursor: pointer; font-size: 12px; font-weight: 700; }
+        .demo-cancel { color: #fff; background: transparent; }
+        .demo-button:hover { filter: brightness(.96); }
+        .demo-form { margin: 0; }
+        .gateway-note { margin: 12px 0 20px; color: #777; font-size: 11px; text-align: center; }
+
+        @@media (max-width: 650px) {
+            .gateway-header { height: 48px; padding: 0 14px; }
+            .gateway-main { grid-template-columns: 1fr; width: min(100% - 24px, 440px); gap: 12px; margin-top: 14px; }
+            .order-column { display: grid; grid-template-columns: 1fr 135px; align-items: stretch; }
+            .order-card { padding: 13px; }
+            .order-card h1 { margin-bottom: 8px; }
+            .order-row { padding: 6px 0; }
+            .order-amount { font-size: 17px; }
+            .expiry-card { display: flex; flex-direction: column; justify-content: center; padding: 8px; }
+            .expiry-clock { gap: 4px; }
+            .expiry-unit { min-width: 42px; padding: 5px; font-size: 15px; }
+            .qr-panel { min-height: 0; padding: 16px 12px; }
+            .qr-heading { margin-bottom: 13px; font-size: 17px; }
+            .qr-frame { width: 184px; height: 184px; }
+            .gateway-note { margin-top: 9px; }
+        }
+        @@media (max-width: 360px) {
+            .order-column { grid-template-columns: 1fr; }
+            .expiry-card { padding: 10px; }
+        }
+    </style>
+</head>
+<body>
+    <header class="gateway-header">
+        <div class="gateway-brand">
+            <img src="@Url.Content("~/Content/images/logo_momo.png")" alt="MoMo" />
+            <span>Cổng thanh toán MoMo</span>
+            <span class="demo-badge">DEMO</span>
+        </div>
+    </header>
+
+    <main class="gateway-main">
+        <section class="order-column" aria-label="Thông tin đơn hàng">
+            <div class="order-card">
+                <h1>Thông tin đơn hàng</h1>
+                <div class="order-row">
+                    <span class="order-label">Nhà cung cấp</span>
+                    <span class="order-value">Business Demo</span>
+                </div>
+                <div class="order-row">
+                    <span class="order-label">Mã đơn hàng</span>
+                    <span class="order-value">@Model.MaDonHang</span>
+                </div>
+                <div class="order-row">
+                    <span class="order-label">Mô tả</span>
+                    <span class="order-value">Thanh toan don hang #@Model.MaDonHang</span>
+                </div>
+                <div class="order-row">
+                    <span class="order-label">Số tiền</span>
+                    <span class="order-value order-amount">@((Model.TongTienSauGiam ?? Model.TongTien ?? 0).ToString("N0"))đ</span>
+                </div>
+            </div>
+
+            <div class="expiry-card">
+                <div class="expiry-title">Đơn hàng sẽ hết hạn sau:</div>
+                <div class="expiry-clock" aria-live="polite">
+                    <span class="expiry-unit"><span id="minutes">05</span><small>Phút</small></span>
+                    <span class="expiry-unit"><span id="seconds">00</span><small>Giây</small></span>
+                </div>
+            </div>
+
+            @using (Html.BeginForm("CancelMoMoDemo", "DonHang", new { id = Model.MaDonHang }, FormMethod.Post, new { @class = "back-form" }))
+            {
+                @Html.AntiForgeryToken()
+                <button type="submit" class="back-button">Quay về</button>
+            }
+        </section>
+
+        <section class="qr-panel" aria-label="Mã QR thanh toán mô phỏng">
+            <h2 class="qr-heading">Quét mã QR để thanh toán</h2>
+            <div class="qr-frame">
+                <img class="qr-image" src="data:image/png;base64,@ViewBag.QrImageBase64" alt="Mã QR MoMo mô phỏng" />
+                <img class="qr-center-logo" src="@Url.Content("~/Content/images/logo_momo.png")" alt="" />
+            </div>
+            <p class="scan-instruction">
+                <svg class="scan-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V4a1 1 0 0 1 1-1h5M15 3h5a1 1 0 0 1 1 1v5M21 15v5a1 1 0 0 1-1 1h-5M9 21H4a1 1 0 0 1-1-1v-5" /></svg>
+                Sử dụng App MoMo hoặc ứng dụng Camera hỗ trợ QR code để quét mã.
+            </p>
+            <p class="help-line">Gặp khó khăn khi thanh toán? <a href="#demo-note">Xem hướng dẫn</a></p>
+            <p class="wait-line"><span class="spinner" aria-hidden="true"></span><span id="wait-text">Đang chờ bạn quét...</span></p>
+
+            <div class="action-line">
+                @using (Html.BeginForm("ConfirmMoMoDemo", "DonHang", new { id = Model.MaDonHang }, FormMethod.Post, new { @class = "demo-form" }))
+                {
+                    @Html.AntiForgeryToken()
+                    <button id="confirm-button" type="submit" class="demo-button">Xác nhận thanh toán demo</button>
+                }
+                @using (Html.BeginForm("CancelMoMoDemo", "DonHang", new { id = Model.MaDonHang }, FormMethod.Post, new { @class = "demo-form" }))
+                {
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="demo-button demo-cancel">Hủy</button>
+                }
+            </div>
+        </section>
+    </main>
+
+    <footer id="demo-note" class="gateway-note">Đây là giao diện mô phỏng phục vụ đồ án. Quét mã không thanh toán và không trừ tiền thật.</footer>
+
+    <script>
+        (function () {
+            let remaining = 5 * 60;
+            const minutes = document.getElementById('minutes');
+            const seconds = document.getElementById('seconds');
+            const waitText = document.getElementById('wait-text');
+            const confirmButton = document.getElementById('confirm-button');
+
+            window.setInterval(function () {
+                if (remaining <= 0) {
+                    waitText.textContent = 'Mã demo đã hết hạn.';
+                    confirmButton.disabled = true;
+                    return;
+                }
+
+                remaining -= 1;
+                minutes.textContent = String(Math.floor(remaining / 60)).padStart(2, '0');
+                seconds.textContent = String(remaining % 60).padStart(2, '0');
+            }, 1000);
+        })();
+    </script>
+</body>
+</html>

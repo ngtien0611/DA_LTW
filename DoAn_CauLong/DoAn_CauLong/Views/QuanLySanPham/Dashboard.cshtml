@@ -1,0 +1,226 @@
+﻿@model DoAn_CauLong.ViewModels.AdminDashboardViewModel
+@{
+    ViewBag.Title = "Dashboard Admin";
+    var danhSachNam = ViewBag.DanhSachNam as List<int> ?? new List<int>();
+}
+
+<div style="padding: 20px;">
+    <h2>Dashboard Admin</h2>
+    <hr />
+
+    <!-- Bộ chọn năm -->
+    <div style="margin-bottom: 20px;">
+        <form method="get" action="@Url.Action("Dashboard")" style="display:inline-flex; align-items:center; gap:10px;">
+            <label for="nam" style="font-weight:bold; margin:0;">Xem năm:</label>
+            <select name="nam" id="nam" class="form-control" style="width:120px;" onchange="this.form.submit()">
+                @foreach (var n in danhSachNam)
+                {
+                    if (n == Model.Nam)
+                    {
+                        <option value="@n" selected="selected">@n</option>
+                    }
+                    else
+                    {
+                        <option value="@n">@n</option>
+                    }
+                }
+                @if (!danhSachNam.Contains(Model.Nam))
+                {
+                    <option value="@Model.Nam" selected="selected">@Model.Nam</option>
+                }
+            </select>
+            <span style="color:#666;">Đang xem: <strong>Năm @Model.Nam</strong></span>
+        </form>
+    </div>
+
+    <!-- Tổng quan -->
+    <div class="row" style="margin-bottom:30px;">
+        <div class="col-md-4">
+            <div style="background:#27ae60; color:white; border-radius:8px; padding:20px; text-align:center;">
+                <div style="font-size:14px;">Tổng doanh thu năm @Model.Nam</div>
+                <div style="font-size:24px; font-weight:bold;">@Model.TongDoanhThuNam.ToString("N0") đ</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div style="background:#2980b9; color:white; border-radius:8px; padding:20px; text-align:center;">
+                <div style="font-size:14px;">Số đơn hàng hoàn thành</div>
+                <div style="font-size:24px; font-weight:bold;">@Model.SoLuongDonNam</div>
+            </div>
+        </div>
+    </div>
+
+    @if (Model.DoanhThuThang.Count == 0 && Model.DoanhThuQuy.Count == 0)
+    {
+        <div class="alert alert-warning">
+            <strong>Không có dữ liệu cho năm @Model.Nam.</strong>
+            Chưa có đơn hàng nào có trạng thái "Đã hoàn thành" trong năm này.
+            @if (danhSachNam.Count > 0)
+            {
+                <span>Hãy chọn năm khác ở trên, hoặc chuyển trạng thái một số đơn hàng sang "Đã hoàn thành".</span>
+            }
+        </div>
+    }
+
+    <!-- 1. Biểu đồ doanh thu theo tháng -->
+    <h3>Doanh thu theo tháng</h3>
+    @if (Model.DoanhThuThang.Count == 0)
+    {
+        <p class="text-muted">Không có dữ liệu.</p>
+    }
+    else
+    {
+        <canvas id="doanhThuThangChart" width="800" height="300"></canvas>
+    }
+
+    <!-- 2. Biểu đồ doanh thu theo quý -->
+    <h3 style="margin-top:30px;">Doanh thu theo quý</h3>
+    @if (Model.DoanhThuQuy.Count == 0)
+    {
+        <p class="text-muted">Không có dữ liệu.</p>
+    }
+    else
+    {
+        <canvas id="doanhThuQuyChart" width="800" height="300"></canvas>
+    }
+
+    <hr />
+
+    <!-- 3. Thống kê doanh thu theo năm -->
+    <h3>Tổng kết năm @Model.Nam</h3>
+    @if (Model.DoanhThuNam.Count == 0)
+    {
+        <p class="text-muted">Không có dữ liệu.</p>
+    }
+    else
+    {
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th>Năm</th>
+                    <th>Tổng doanh thu (VND)</th>
+                    <th>Số lượng đơn hàng</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.DoanhThuNam)
+                {
+                    <tr>
+                        <td>@item.Nam</td>
+                        <td>@item.TongDoanhThu.ToString("N0")</td>
+                        <td>@item.SoLuongDon</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    <hr />
+
+    <!-- 4. Sản phẩm bán chạy -->
+    <h3>Sản phẩm bán chạy (Top 10)</h3>
+    @if (Model.SanPhamBanChay.All(s => s.TongSoLuongBan == 0))
+    {
+        <p class="text-muted">Chưa có sản phẩm nào được bán.</p>
+    }
+    else
+    {
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Tên sản phẩm</th>
+                    <th>Số lượng bán</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{ int stt = 1; }
+                @foreach (var sp in Model.SanPhamBanChay.Where(s => s.TongSoLuongBan > 0))
+                {
+                    <tr>
+                        <td>@stt</td>
+                        <td>@sp.TenSanPham</td>
+                        <td>@sp.TongSoLuongBan</td>
+                    </tr>
+                    stt++;
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    @if (Model.DoanhThuThang.Count > 0)
+    {
+        <text>
+        var ctxThang = document.getElementById('doanhThuThangChart').getContext('2d');
+        var thangLabels = @Html.Raw(Json.Encode(Model.DoanhThuThang.Select(d => "Tháng " + d.Thang)));
+        var thangData   = @Html.Raw(Json.Encode(Model.DoanhThuThang.Select(d => d.TongDoanhThu)));
+        new Chart(ctxThang, {
+            type: 'bar',
+            data: {
+                labels: thangLabels,
+                datasets: [{
+                    label: 'Doanh thu (VND)',
+                    data: thangData,
+                    backgroundColor: 'rgba(54, 162, 235, 0.6)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                scales: { y: { beginAtZero: true } },
+                plugins: {
+                    legend: { display: false },
+                    title: { display: true, text: 'Doanh thu theo tháng - Năm @Model.Nam' }
+                }
+            }
+        });
+        </text>
+    }
+
+    @if (Model.DoanhThuQuy.Count > 0)
+    {
+        <text>
+        var ctxQuy = document.getElementById('doanhThuQuyChart').getContext('2d');
+        var quyLabels = @Html.Raw(Json.Encode(Model.DoanhThuQuy.Select(d => "Quý " + d.Quy)));
+        var quyData   = @Html.Raw(Json.Encode(Model.DoanhThuQuy.Select(d => d.TongDoanhThu)));
+        new Chart(ctxQuy, {
+            type: 'bar',
+            data: {
+                labels: quyLabels,
+                datasets: [{
+                    label: 'Doanh thu (VND)',
+                    data: quyData,
+                    backgroundColor: 'rgba(255, 99, 132, 0.6)',
+                    borderColor: 'rgba(255, 99, 132, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                scales: { y: { beginAtZero: true } },
+                plugins: {
+                    legend: { display: false },
+                    title: { display: true, text: 'Doanh thu theo quý - Năm @Model.Nam' }
+                }
+            }
+        });
+        </text>
+    }
+</script>
+
+<style>
+    h3 {
+        margin-top: 30px;
+    }
+
+    table {
+        width: 100%;
+        margin-bottom: 30px;
+    }
+
+    .table th, .table td {
+        text-align: center;
+    }
+</style>
