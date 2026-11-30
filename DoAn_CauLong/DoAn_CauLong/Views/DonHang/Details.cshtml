@@ -10,6 +10,22 @@
     </a>
     <hr />
 
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    @if (Model.TrangThai == "Chờ xác nhận")
+    {
+        using (Html.BeginForm("YeuCauHuyDon", "DonHang", FormMethod.Post))
+        {
+            @Html.AntiForgeryToken()
+            @Html.Hidden("id", Model.MaDonHang)
+            <label for="lyDoHuy">Yêu cầu hủy đơn</label>
+            <select id="lyDoHuy" name="lyDo" class="form-control" required style="max-width:420px">
+                <option value="">Chọn lý do</option><option>Đặt nhầm sản phẩm</option><option>Muốn thay đổi địa chỉ nhận</option><option>Thời gian giao hàng không phù hợp</option><option>Lý do khác</option>
+            </select>
+            <button class="btn btn-warning" style="margin-top:8px" onclick="return confirm('Gửi yêu cầu hủy và chờ nhân viên xác nhận?')">Gửi yêu cầu hủy</button>
+        }
+    }
+
     <div class="row">
         <div class="col-md-6">
             <h4>Thông tin đơn hàng</h4>
@@ -49,6 +65,10 @@
                         <td>@Model.GhiChu</td>
                     </tr>
                 }
+                @if (Model.GhiChu != null && Model.GhiChu.Contains("[Lý do yêu cầu hủy]"))
+                {
+                    <tr><th>Lý do yêu cầu hủy:</th><td>@Model.GhiChu.Substring(Model.GhiChu.LastIndexOf("[Lý do yêu cầu hủy]", StringComparison.Ordinal) + "[Lý do yêu cầu hủy]".Length).Trim()</td></tr>
+                }
             </table>
         </div>
 
@@ -60,7 +80,7 @@
 
     <hr />
 
-    <h4>Chi tiết sản phẩm</h4>
+    <h4 id="review-products">Chi tiết sản phẩm</h4>
     <table class="table table-hover">
         <thead>
             <tr>
@@ -69,6 +89,8 @@
                 <th>Đơn giá</th>
                 <th>Số lượng</th>
                 <th>Thành tiền</th>
+                @if (Model.TrangThai == "Đã hoàn thành" || Model.TrangThai == "Đã thanh toán bằng MoMo" || Model.TrangThai == "Đã thanh toán MoMo" || Model.TrangThai == "Đã thanh toán MoMo (mô phỏng)")
+                { <th>Đánh giá</th> }
             </tr>
         </thead>
         <tbody>
@@ -93,6 +115,10 @@
                     <td>@(item.DonGia?.ToString("N0"))đ</td>
                     <td>@item.SoLuong</td>
                     <td>@(item.ThanhTien?.ToString("N0"))đ</td>
+                    @if (Model.TrangThai == "Đã hoàn thành" || Model.TrangThai == "Đã thanh toán bằng MoMo" || Model.TrangThai == "Đã thanh toán MoMo" || Model.TrangThai == "Đã thanh toán MoMo (mô phỏng)")
+                    {
+                        <td>@Html.ActionLink("Đánh giá", "ReviewForm", "ThemPhanHoiSP", new { maSP = item.ChiTietSanPham.MaSanPham }, new { @class = "btn btn-success btn-sm" })</td>
+                    }
                 </tr>
             }
         </tbody>

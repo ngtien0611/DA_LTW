@@ -1,0 +1,12 @@
+@model DoAn_CauLong.Models.DonHang
+@{ ViewBag.Title = "Thanh toán QR Agribank"; }
+<div class="container" style="max-width:650px;padding:30px;text-align:center">
+    <h2>Thanh toán QR Agribank</h2>
+    <p>Đơn hàng #@Model.MaDonHang · @((Model.TongTienSauGiam ?? Model.TongTien ?? 0).ToString("N0"))đ</p>
+    <img src="@ViewBag.QrUrl" alt="Mã QR chuyển khoản Agribank" style="max-width:320px;width:100%" />
+    <p>Ngân hàng Agribank · Số tài khoản <strong>0967118278</strong></p>
+    <p>Chủ tài khoản <strong>Nguyễn Đức Trí</strong></p>
+    <p>Nội dung chuyển khoản: <strong>DH@Model.MaDonHang</strong></p>
+    <p>Đơn sẽ được nhân viên xác nhận sau khi đối soát giao dịch.</p>
+    <a class="btn btn-primary" href="@Url.Action("Details", "DonHang", new { id = Model.MaDonHang })">Xem đơn hàng</a>
+</div>
