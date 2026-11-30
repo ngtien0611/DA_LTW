@@ -137,6 +137,16 @@
                                     <i class="fa-solid fa-clipboard-list"></i>
                                     Đơn hàng của tôi
                                 </a>
+                                @if (maQuyen != 1 && maQuyen != 2)
+                                { <a href="@Url.Action("DiaChi", "DonHang")" class="user-menu-item"><i class="fa-solid fa-location-dot"></i> Địa chỉ giao hàng</a> }
+                                @if (maQuyen == 1 || maQuyen == 2)
+                                {
+                                    <a href="@Url.Action("NhanVien", "Chat")" class="user-menu-item"><i class="fa-solid fa-comments"></i> Chat hỗ trợ khách hàng</a>
+                                }
+                                else
+                                {
+                                    <a href="@Url.Action("Index", "Chat")" class="user-menu-item"><i class="fa-solid fa-comments"></i> Chat với nhân viên</a>
+                                }
                                 <a href="@Url.Action("DangXuat", "TaiKhoan")" class="user-menu-item">
                                     <i class="fa-solid fa-right-from-bracket"></i>
                                     Đăng xuất

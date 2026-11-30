@@ -92,6 +92,7 @@ namespace DoAn_CauLong.Controllers
 
             var khachHang = data.KhachHangs.Find(maKhachHang);
 
+            var buyNow = Session["BuyNowItem"] as CartItemViewModel;
             // Lấy giỏ hàng kèm theo thông tin Khuyến Mãi để tính toán
             var cartRawItems = data.GioHangs
                 .Where(g => g.MaKhachHang == maKhachHang)
@@ -101,6 +102,13 @@ namespace DoAn_CauLong.Controllers
                 .Include(g => g.ChiTietSanPham.MauSac)
                 .Include(g => g.ChiTietSanPham.Size)
                 .ToList();
+
+            if (buyNow != null)
+            {
+                cartRawItems = new List<GioHang> { new GioHang { MaKhachHang = maKhachHang, MaChiTietSanPham = buyNow.MaChiTietSanPham, SoLuong = buyNow.SoLuong,
+                    ChiTietSanPham = data.ChiTietSanPhams.Include(c => c.SanPham).Include(c => c.SanPham.KhuyenMai).Include(c => c.MauSac).Include(c => c.Size).FirstOrDefault(c => c.MaChiTiet == buyNow.MaChiTietSanPham) } };
+                cartRawItems.RemoveAll(g => g.ChiTietSanPham == null);
+            }
 
             if (!cartRawItems.Any())
             {
@@ -135,6 +143,8 @@ namespace DoAn_CauLong.Controllers
                 Total = cartViewModels.Sum(item => item.ThanhTien)
             };
 
+            ViewBag.DiaChiGiaoHang = LayDiaChiGiaoHang(maKhachHang);
+
             ViewBag.MoMoDemoMode = new[]
             {
                 ConfigurationManager.AppSettings["Momo:PartnerCode"],
@@ -145,27 +155,95 @@ namespace DoAn_CauLong.Controllers
             return View(viewModel);
         }
 
+        private List<DiaChiGiaoHangViewModel> LayDiaChiGiaoHang(int maKhachHang)
+        {
+            return data.Database.SqlQuery<DiaChiGiaoHangViewModel>(
+                "SELECT MaDiaChi, HoTen, SoDienThoai, DiaChi, MacDinh FROM DiaChiGiaoHang WHERE MaKhachHang = @MaKhachHang ORDER BY MacDinh DESC, MaDiaChi DESC",
+                new System.Data.SqlClient.SqlParameter("@MaKhachHang", maKhachHang)).ToList();
+        }
+
+        [CheckLogin]
+        public ActionResult DiaChi(bool returnToCheckout = false)
+        {
+            int customerId = GetMaKhachHangFromSession();
+            if (customerId == -1) return RedirectToAction("DangNhap", "TaiKhoan");
+            ViewBag.ReturnToCheckout = returnToCheckout;
+            return View(LayDiaChiGiaoHang(customerId));
+        }
+
+        [HttpPost, CheckLogin, ValidateAntiForgeryToken]
+        public ActionResult LuuDiaChi(string HoTen, string SoDienThoai, string DiaChi, bool returnToCheckout = false)
+        {
+            int maKhachHang = GetMaKhachHangFromSession();
+            if (maKhachHang == -1) return new HttpStatusCodeResult(HttpStatusCode.Unauthorized);
+            if (string.IsNullOrWhiteSpace(HoTen) || string.IsNullOrWhiteSpace(SoDienThoai) || string.IsNullOrWhiteSpace(DiaChi))
+                return new HttpStatusCodeResult(HttpStatusCode.BadRequest);
+
+            data.Database.ExecuteSqlCommand(
+                "INSERT INTO DiaChiGiaoHang (MaKhachHang, HoTen, SoDienThoai, DiaChi, MacDinh) VALUES (@MaKH, @HoTen, @SDT, @DiaChi, CASE WHEN NOT EXISTS (SELECT 1 FROM DiaChiGiaoHang WHERE MaKhachHang=@MaKH) THEN 1 ELSE 0 END)",
+                new System.Data.SqlClient.SqlParameter("@MaKH", maKhachHang), new System.Data.SqlClient.SqlParameter("@HoTen", HoTen.Trim()),
+                new System.Data.SqlClient.SqlParameter("@SDT", SoDienThoai.Trim()), new System.Data.SqlClient.SqlParameter("@DiaChi", DiaChi.Trim()));
+            return returnToCheckout ? (ActionResult)RedirectToAction("Checkout") : RedirectToAction("DiaChi");
+        }
+
+        [HttpPost, CheckLogin, ValidateAntiForgeryToken]
+        public ActionResult CapNhatDiaChi(int id, string HoTen, string SoDienThoai, string DiaChi, bool returnToCheckout = false)
+        {
+            int maKhachHang = GetMaKhachHangFromSession();
+            if (maKhachHang == -1) return new HttpStatusCodeResult(HttpStatusCode.Unauthorized);
+            data.Database.ExecuteSqlCommand("UPDATE DiaChiGiaoHang SET HoTen=@HoTen, SoDienThoai=@SDT, DiaChi=@DiaChi WHERE MaDiaChi=@Id AND MaKhachHang=@MaKH",
+                new System.Data.SqlClient.SqlParameter("@HoTen", HoTen.Trim()), new System.Data.SqlClient.SqlParameter("@SDT", SoDienThoai.Trim()),
+                new System.Data.SqlClient.SqlParameter("@DiaChi", DiaChi.Trim()), new System.Data.SqlClient.SqlParameter("@Id", id), new System.Data.SqlClient.SqlParameter("@MaKH", maKhachHang));
+            return RedirectToAction("DiaChi", new { returnToCheckout });
+        }
+
+        [HttpPost, CheckLogin, ValidateAntiForgeryToken]
+        public ActionResult XoaDiaChi(int id, bool returnToCheckout = false)
+        {
+            int maKhachHang = GetMaKhachHangFromSession();
+            if (maKhachHang == -1) return new HttpStatusCodeResult(HttpStatusCode.Unauthorized);
+            data.Database.ExecuteSqlCommand("DELETE FROM DiaChiGiaoHang WHERE MaDiaChi=@Id AND MaKhachHang=@MaKH",
+                new System.Data.SqlClient.SqlParameter("@Id", id), new System.Data.SqlClient.SqlParameter("@MaKH", maKhachHang));
+            return RedirectToAction("DiaChi", new { returnToCheckout });
+        }
+
 
         // XỬ LÝ ĐẶT HÀNG VÀ LƯU DATABASE
 
         [HttpPost]
         [CheckLogin]
         [ValidateAntiForgeryToken]
-        public ActionResult Checkout(string HoTenNhan, string SoDienThoaiNhan, string DiaChiGiao, string GhiChu)
+        public ActionResult Checkout(string HoTenNhan, string SoDienThoaiNhan, string DiaChiGiao, string GhiChu, int? MaDiaChi, string PhuongThucThanhToan)
         {
             int maKhachHang = GetMaKhachHangFromSession();
             if (maKhachHang == -1) return RedirectToAction("DangNhap", "TaiKhoan");
 
             // Lấy giỏ hàng (Code cũ của bạn)
+            var buyNow = Session["BuyNowItem"] as CartItemViewModel;
             var cartItems = data.GioHangs.Where(g => g.MaKhachHang == maKhachHang)
                                 .Include(g => g.ChiTietSanPham).Include(g => g.ChiTietSanPham.SanPham)
                                 .Include(g => g.ChiTietSanPham.SanPham.KhuyenMai).ToList();
+            if (buyNow != null)
+            {
+                var variant = data.ChiTietSanPhams.Include(c => c.SanPham).Include(c => c.SanPham.KhuyenMai).FirstOrDefault(c => c.MaChiTiet == buyNow.MaChiTietSanPham);
+                cartItems = variant == null ? new List<GioHang>() : new List<GioHang> { new GioHang { MaKhachHang = maKhachHang, MaChiTietSanPham = buyNow.MaChiTietSanPham, SoLuong = buyNow.SoLuong, ChiTietSanPham = variant } };
+            }
 
             if (!cartItems.Any())
             {
                 TempData["Error"] = "Giỏ hàng của bạn trống.";
                 return RedirectToAction("ViewCart", "Home");
             }
+
+            if (MaDiaChi.HasValue)
+            {
+                var address = data.Database.SqlQuery<DiaChiGiaoHangViewModel>("SELECT MaDiaChi, HoTen, SoDienThoai, DiaChi, MacDinh FROM DiaChiGiaoHang WHERE MaDiaChi=@Id AND MaKhachHang=@MaKH",
+                    new System.Data.SqlClient.SqlParameter("@Id", MaDiaChi.Value), new System.Data.SqlClient.SqlParameter("@MaKH", maKhachHang)).FirstOrDefault();
+                if (address == null) return new HttpStatusCodeResult(HttpStatusCode.BadRequest, "Địa chỉ không hợp lệ.");
+                HoTenNhan = address.HoTen; SoDienThoaiNhan = address.SoDienThoai; DiaChiGiao = address.DiaChi;
+            }
+            bool thanhToanQR = PhuongThucThanhToan == "QR";
+            if (thanhToanQR) GhiChu = ((GhiChu ?? "").Trim() + " [Chuyển khoản QR Agribank - chờ nhân viên xác nhận]").Trim();
 
             // --- CẤU HÌNH RETRY ---
             int retryCount = 0;
@@ -214,15 +292,17 @@ namespace DoAn_CauLong.Controllers
                         // 4. UPDATE TỔNG TIỀN & XÓA GIỎ
                         var newOrder = data.DonHangs.Find(newMaDonHang);
                         if (newOrder != null) { newOrder.TongTien = tongTienDonHang; newOrder.TongTienSauGiam = tongTienDonHang; data.Entry(newOrder).State = EntityState.Modified; }
-                        data.GioHangs.RemoveRange(cartItems);
+                        if (buyNow == null) data.GioHangs.RemoveRange(cartItems);
 
                         // 5. SAVE & COMMIT
                         data.SaveChanges();
                         transaction.Commit();
 
                         success = true; // Đánh dấu thành công để thoát vòng lặp
-                        Session["GioHangCount"] = 0;
+                        if (buyNow != null) Session.Remove("BuyNowItem");
+                        else Session["GioHangCount"] = 0;
                         TempData["Success"] = "Đặt hàng thành công! Đơn hàng #" + newMaDonHang;
+                        if (thanhToanQR) Session["QrOrderId"] = newMaDonHang;
                     }
                     catch (System.Data.Entity.Infrastructure.DbUpdateException ex)
                     {
@@ -251,7 +331,24 @@ namespace DoAn_CauLong.Controllers
                 }
             }
 
+            if (success && thanhToanQR) return RedirectToAction("QrPayment");
             return RedirectToAction("Index");
+        }
+
+        [CheckLogin]
+        public ActionResult QrPayment()
+        {
+            int maKhachHang = GetMaKhachHangFromSession();
+            if (maKhachHang == -1) return RedirectToAction("DangNhap", "TaiKhoan");
+            if (!(Session["QrOrderId"] is int)) return RedirectToAction("Index");
+            int orderId = (int)Session["QrOrderId"];
+            var order = data.DonHangs.FirstOrDefault(d => d.MaDonHang == orderId && d.MaKhachHang == maKhachHang);
+            if (order == null) return RedirectToAction("Index");
+            ViewBag.QrUrl = "https://img.vietqr.io/image/AGRIBANK-0967118278-qr_only.png?amount="
+                + ((long)Math.Round(order.TongTienSauGiam ?? order.TongTien ?? 0, MidpointRounding.AwayFromZero))
+                + "&addInfo=" + HttpUtility.UrlEncode("DH" + order.MaDonHang)
+                + "&accountName=" + HttpUtility.UrlEncode("NGUYEN DUC TRI");
+            return View(order);
         }
 
 
@@ -323,12 +420,13 @@ namespace DoAn_CauLong.Controllers
                         return RedirectToAction("Index");
                     }
 
-                    order.TrangThai = "Đã hủy";
+                    order.TrangThai = "Yêu cầu hủy";
+                    order.GhiChu = (order.GhiChu ?? "") + "\n[Lý do yêu cầu hủy] Khách hàng gửi yêu cầu hủy đơn.";
                     data.Entry(order).State = EntityState.Modified;
                     data.SaveChanges();
                     transaction.Commit();
 
-                    TempData["Success"] = "Đã hủy đơn hàng #" + id;
+                    TempData["Success"] = "Đã gửi yêu cầu hủy đơn #" + id + ". Vui lòng chờ nhân viên xác nhận.";
                 }
                 catch (Exception ex)
                 {
@@ -339,6 +437,22 @@ namespace DoAn_CauLong.Controllers
             return RedirectToAction("Index");
         }
 
+        [HttpPost, CheckLogin, ValidateAntiForgeryToken]
+        public ActionResult YeuCauHuyDon(int id, string lyDo)
+        {
+            int maKhachHang = GetMaKhachHangFromSession();
+            if (maKhachHang == -1) return RedirectToAction("DangNhap", "TaiKhoan");
+            if (string.IsNullOrWhiteSpace(lyDo)) { TempData["Error"] = "Vui lòng chọn lý do hủy đơn."; return RedirectToAction("Details", new { id }); }
+            var order = data.DonHangs.FirstOrDefault(d => d.MaDonHang == id && d.MaKhachHang == maKhachHang);
+            if (order == null) return HttpNotFound();
+            if (order.TrangThai != "Chờ xác nhận") { TempData["Error"] = "Chỉ có thể yêu cầu hủy đơn đang chờ xác nhận."; return RedirectToAction("Details", new { id }); }
+            order.GhiChu = (order.GhiChu ?? "") + "\n[Lý do yêu cầu hủy] " + lyDo.Trim();
+            order.TrangThai = "Yêu cầu hủy";
+            data.SaveChanges();
+            TempData["Success"] = "Đã gửi yêu cầu hủy. Vui lòng chờ nhân viên xác nhận.";
+            return RedirectToAction("Details", new { id });
+        }
+
         protected override void Dispose(bool disposing)
         {
             if (disposing) data.Dispose();
@@ -347,11 +461,19 @@ namespace DoAn_CauLong.Controllers
 
         [HttpPost]
         [CheckLogin]
-        public ActionResult PaymentMoMo(string HoTenNhan, string SoDienThoaiNhan, string DiaChiGiao, string GhiChu)
+        public ActionResult PaymentMoMo(string HoTenNhan, string SoDienThoaiNhan, string DiaChiGiao, string GhiChu, int? MaDiaChi)
         {
             // 1. Kiểm tra đăng nhập
             int maKhachHang = GetMaKhachHangFromSession();
             if (maKhachHang == -1) return RedirectToAction("DangNhap", "TaiKhoan");
+
+            if (MaDiaChi.HasValue)
+            {
+                var address = data.Database.SqlQuery<DiaChiGiaoHangViewModel>("SELECT MaDiaChi, HoTen, SoDienThoai, DiaChi, MacDinh FROM DiaChiGiaoHang WHERE MaDiaChi=@Id AND MaKhachHang=@MaKH",
+                    new System.Data.SqlClient.SqlParameter("@Id", MaDiaChi.Value), new System.Data.SqlClient.SqlParameter("@MaKH", maKhachHang)).FirstOrDefault();
+                if (address == null) return new HttpStatusCodeResult(HttpStatusCode.BadRequest, "Địa chỉ không hợp lệ.");
+                HoTenNhan = address.HoTen; SoDienThoaiNhan = address.SoDienThoai; DiaChiGiao = address.DiaChi;
+            }
 
             string endpoint = ConfigurationManager.AppSettings["Momo:EndPoint"];
             string partnerCode = ConfigurationManager.AppSettings["Momo:PartnerCode"];

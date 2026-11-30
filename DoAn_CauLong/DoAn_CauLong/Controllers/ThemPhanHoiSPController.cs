@@ -29,11 +29,19 @@ namespace DoAn_CauLong.Controllers
                 
                 return RedirectToAction("ChiTietSanPham", "Home", new { id = maSP });
             }
+            int maTaiKhoan = (int)Session["MaTaiKhoan"];
+            int? maKhachHang = GetMaKhachHangFromTaiKhoan(maTaiKhoan);
+            bool daMua = maKhachHang.HasValue && data.DonHangs.Any(d => d.MaKhachHang == maKhachHang.Value
+                && (d.TrangThai == "Đã hoàn thành" || d.TrangThai == "Đã thanh toán bằng MoMo" || d.TrangThai == "Đã thanh toán MoMo" || d.TrangThai == "Đã thanh toán MoMo (mô phỏng)")
+                && d.ChiTietDonHangs.Any(ct => ct.ChiTietSanPham.MaSanPham == maSP));
+            if (!daMua) { TempData["Message"] = "Bạn chỉ có thể đánh giá sản phẩm sau khi đơn hàng chứa sản phẩm đã hoàn thành."; return RedirectToAction("ChiTietSanPham", "Home", new { id = maSP }); }
+            ViewBag.DaMua = true;
             ViewBag.MaSanPham = maSP;
             return View();
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public ActionResult SubmitReview(int maSP, int danhGia, string noiDung)
         {
             if (Session["MaTaiKhoan"] == null)
@@ -54,6 +62,13 @@ namespace DoAn_CauLong.Controllers
                 return RedirectToAction("ChiTietSanPham", "Home", new { id = maSP });
             }
             int maKH = maKHNullable.Value;
+
+            if (danhGia < 1 || danhGia > 5 || string.IsNullOrWhiteSpace(noiDung))
+            { TempData["Message"] = "Vui lòng chọn số sao và nhập bình luận."; return RedirectToAction("ChiTietSanPham", "Home", new { id = maSP }); }
+            bool daMua = data.DonHangs.Any(d => d.MaKhachHang == maKH
+                && (d.TrangThai == "Đã hoàn thành" || d.TrangThai == "Đã thanh toán bằng MoMo" || d.TrangThai == "Đã thanh toán MoMo" || d.TrangThai == "Đã thanh toán MoMo (mô phỏng)")
+                && d.ChiTietDonHangs.Any(ct => ct.ChiTietSanPham.MaSanPham == maSP));
+            if (!daMua) { TempData["Message"] = "Bạn chỉ có thể đánh giá sản phẩm sau khi đơn hàng chứa sản phẩm đã hoàn thành."; return RedirectToAction("ChiTietSanPham", "Home", new { id = maSP }); }
 
             try
             {

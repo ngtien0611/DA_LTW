@@ -131,6 +131,7 @@
     <Compile Include="App_Start\FilterConfig.cs" />
     <Compile Include="App_Start\RouteConfig.cs" />
     <Compile Include="Controllers\ChatbotController.cs" />
+    <Compile Include="Controllers\ChatController.cs" />
     <Compile Include="Controllers\DonHangController.cs" />
     <Compile Include="Controllers\GioHangController.cs" />
     <Compile Include="Controllers\HomeController.cs" />
@@ -240,6 +241,8 @@
     <Compile Include="ViewModels\AdminDashboardViewModel.cs" />
     <Compile Include="ViewModels\CartItemViewModel.cs" />
     <Compile Include="ViewModels\CheckoutViewModel.cs" />
+    <Compile Include="ViewModels\DiaChiGiaoHangViewModel.cs" />
+    <Compile Include="ViewModels\TinNhanViewModel.cs" />
     <Compile Include="ViewModels\ProductDetailViewModel.cs" />
     <Compile Include="ViewModels\TaiKhoanViewModel.cs" />
     <Compile Include="Controllers\ThemPhanHoiSPController.cs" />
@@ -382,6 +385,10 @@
     <Content Include="Views\SanPham\Index.cshtml" />
     <Content Include="Views\SanPham\ViewAllProduct.cshtml" />
     <Content Include="Views\DonHang\Checkout.cshtml" />
+    <Content Include="Views\DonHang\QrPayment.cshtml" />
+    <Content Include="Views\DonHang\DiaChi.cshtml" />
+    <Content Include="Views\Chat\Index.cshtml" />
+    <Content Include="Views\Chat\NhanVien.cshtml" />
     <Content Include="Views\DonHang\Details.cshtml" />
     <Content Include="Views\DonHang\Index.cshtml" />
     <Content Include="Views\KhuyenMai\Index.cshtml" />

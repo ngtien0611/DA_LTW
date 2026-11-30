@@ -339,15 +339,6 @@
             <span>| @Model.ReviewCount đánh giá</span>
         </div>
 
-        @if (Session["MaTaiKhoan"] != null || Session["MaKH"] != null)
-        {
-            <a href="@Url.Action("ReviewForm", "ThemPhanHoiSP", new { maSP = Model.SanPham.MaSanPham })" class="btn-review-action">Gửi đánh giá của bạn</a>
-        }
-        else
-        {
-            <p style="margin-top:15px; color:#f36f21;">Đăng nhập để gửi đánh giá.</p>
-        }
-
         <div class="price-box">
             <span class="price" id="display-price">
                 @if (isActivePromo && discountAmount > 0)
@@ -421,7 +412,7 @@
                     <i class="fas fa-shopping-cart"></i> Thêm vào giỏ
                 </button>
                 @* Nút mua ngay có thể dẫn đến trang Checkout hoặc submit form rồi redirect *@
-                <button type="button" class="btn-action btn-buy-now" onclick="document.getElementById('addToCartForm').submit();">Mua ngay</button>
+            <button type="submit" formaction="@Url.Action("BuyNow", "Home")" class="btn-action btn-buy-now">Mua ngay</button>
             </div>
         }
 

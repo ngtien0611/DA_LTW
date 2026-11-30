@@ -1,0 +1,35 @@
+@model System.Collections.Generic.List<DoAn_CauLong.ViewModels.DiaChiGiaoHangViewModel>
+@{ ViewBag.Title = "Địa chỉ giao hàng"; bool returnToCheckout = ViewBag.ReturnToCheckout == true; }
+<div class="container" style="max-width:760px;padding:25px">
+    @if (returnToCheckout)
+    { <a class="btn btn-default" style="margin-bottom:12px" href="@Url.Action("Checkout", "DonHang")">&larr; Quay lại đặt hàng</a> }
+    <h2>Địa chỉ giao hàng</h2>
+    @if (Model.Any())
+    {
+        foreach (var address in Model)
+        {
+            <div class="panel panel-default"><div class="panel-body">
+                <strong>@address.HoTen</strong> · @address.SoDienThoai<br />@address.DiaChi
+                @using (Html.BeginForm("XoaDiaChi", "DonHang", FormMethod.Post, new { style="display:inline" }))
+                { @Html.AntiForgeryToken() @Html.Hidden("id", address.MaDiaChi) @Html.Hidden("returnToCheckout", returnToCheckout) <button class="btn btn-link text-danger" onclick="return confirm('Xóa địa chỉ này?')">Xóa</button> }
+                <details><summary>Cập nhật</summary>
+                    @using (Html.BeginForm("CapNhatDiaChi", "DonHang", FormMethod.Post))
+                    { @Html.AntiForgeryToken() @Html.Hidden("id", address.MaDiaChi) @Html.Hidden("returnToCheckout", returnToCheckout)
+                      <input class="form-control" name="HoTen" value="@address.HoTen" required />
+                      <input class="form-control" name="SoDienThoai" value="@address.SoDienThoai" required />
+                      <input class="form-control" name="DiaChi" value="@address.DiaChi" required />
+                      <button class="btn btn-default">Lưu cập nhật</button> }
+                </details>
+            </div></div>
+        }
+    }
+    else { <p>Bạn chưa lưu địa chỉ nào.</p> }
+    <h4>Thêm địa chỉ mới</h4>
+    @using (Html.BeginForm("LuuDiaChi", "DonHang", FormMethod.Post))
+    { @Html.AntiForgeryToken()
+      @Html.Hidden("returnToCheckout", returnToCheckout)
+      <input class="form-control" name="HoTen" placeholder="Họ tên người nhận" required />
+      <input class="form-control" name="SoDienThoai" placeholder="Số điện thoại" required />
+      <input class="form-control" name="DiaChi" placeholder="Địa chỉ giao hàng" required />
+      <button class="btn btn-success" style="margin-top:8px">Thêm địa chỉ</button> }
+</div>

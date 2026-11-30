@@ -1,0 +1,11 @@
+@{ ViewBag.Title = "Hỗ trợ khách hàng"; var customers = ViewBag.KhachHang as System.Collections.Generic.List<int>; }
+<div class="container" style="max-width:800px;padding:25px">
+    <h2>Chat hỗ trợ khách hàng</h2>
+    <select id="customer" class="form-control"><option value="">Chọn tài khoản khách hàng</option>@foreach(var id in customers){<option value="@id">Tài khoản #@id</option>}</select>
+    <div id="messages" style="height:360px;overflow:auto;border:1px solid #ddd;padding:15px;margin:12px 0"></div>
+    @using (Html.BeginForm("Send", "Chat", FormMethod.Post, new { id="chatForm" }))
+    { @Html.AntiForgeryToken() <div class="input-group"><input id="message" class="form-control" maxlength="2000" placeholder="Nhập tin nhắn..." required /><span class="input-group-btn"><button class="btn btn-primary">Gửi</button></span></div> }
+</div>
+<script>
+(function(){var last=0,box=document.getElementById('messages'),customer=document.getElementById('customer');function refresh(){if(!customer.value)return;fetch('@Url.Action("Messages", "Chat")?khachHang='+customer.value+'&after='+last).then(r=>r.json()).then(rows=>{rows.forEach(m=>{last=Math.max(last,m.MaTinNhan);var p=document.createElement('p');p.textContent=(m.LaNhanVien?'Nhân viên: ':'Khách hàng: ')+m.NoiDung;box.appendChild(p);});if(rows.length)box.scrollTop=box.scrollHeight;});}customer.addEventListener('change',function(){last=0;box.textContent='';refresh();});document.getElementById('chatForm').addEventListener('submit',function(e){e.preventDefault();if(!customer.value)return;var input=document.getElementById('message'),form=new FormData(this);form.append('khachHang',customer.value);form.append('noiDung',input.value);fetch(this.action,{method:'POST',body:form}).then(()=>{input.value='';refresh();});});setInterval(refresh,2500);})();
+</script>

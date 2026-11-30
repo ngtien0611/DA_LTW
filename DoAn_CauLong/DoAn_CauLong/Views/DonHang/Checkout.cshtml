@@ -1,82 +1,174 @@
-﻿@model DoAn_CauLong.ViewModels.CheckoutViewModel
+@model DoAn_CauLong.ViewModels.CheckoutViewModel
 @{
     ViewBag.Title = "Thanh toán Đơn hàng";
+    var addresses = ViewBag.DiaChiGiaoHang as System.Collections.Generic.List<DoAn_CauLong.ViewModels.DiaChiGiaoHangViewModel>
+        ?? new System.Collections.Generic.List<DoAn_CauLong.ViewModels.DiaChiGiaoHangViewModel>();
+    var selectedAddress = addresses.FirstOrDefault(a => a.MacDinh) ?? addresses.FirstOrDefault();
 }
 
-<div class="container" style="padding: 20px;">
-    <h2>Xác nhận Thông tin Thanh toán</h2>
+<style>
+    .checkout-page { padding: 20px; }
+    .checkout-address-card { background: #fff; border: 1px solid #e5e7eb; border-left: 4px solid var(--primary-color, #3CB371); border-radius: 8px; padding: 18px 20px; margin-bottom: 22px; box-shadow: 0 2px 8px rgba(0,0,0,.04); }
+    .checkout-address-heading { color: var(--primary-dark, #2E8B57); font-weight: 600; margin: 0 0 12px; }
+    .checkout-address-summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .checkout-address-details { line-height: 1.6; }
+    .checkout-address-details strong { margin-right: 10px; }
+    .checkout-address-actions { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+    .checkout-address-picker { width: min(560px, calc(100% - 28px)); max-height: min(82vh, 680px); border: 0; border-radius: 10px; padding: 0; box-shadow: 0 16px 48px rgba(0,0,0,.24); }
+    .checkout-address-picker::backdrop { background: rgba(20,30,25,.48); }
+    .checkout-picker-header, .checkout-picker-footer { padding: 16px 20px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .checkout-picker-header { border-bottom:1px solid #e5e7eb; }
+    .checkout-picker-header h3 { margin:0; font-size:20px; }
+    .checkout-picker-body { padding: 4px 20px; max-height: calc(82vh - 145px); overflow:auto; }
+    .checkout-address-option { display:flex; align-items:flex-start; gap:12px; padding:16px 2px; border-bottom:1px solid #e5e7eb; cursor:pointer; line-height:1.55; }
+    .checkout-address-option:last-child { border-bottom:0; }
+    .checkout-address-option input { width:18px; height:18px; margin:3px 0 0; accent-color:var(--primary-color, #3CB371); flex:0 0 auto; }
+    .checkout-address-option:hover .checkout-address-option-name { color:var(--primary-dark, #2E8B57); }
+    .checkout-address-option-name { font-weight:600; }
+    .checkout-address-option-phone { color:#68716c; margin-left:8px; }
+    .checkout-address-option-text { color:#68716c; display:block; margin-top:3px; }
+    .checkout-address-default { display:inline-block; margin-top:6px; padding:1px 7px; border:1px solid var(--primary-color, #3CB371); border-radius:12px; color:var(--primary-dark, #2E8B57); font-size:12px; }
+    .checkout-picker-close { width:40px; height:40px; border:0; border-radius:50%; background:transparent; font-size:25px; line-height:1; color:#59615d; }
+    .checkout-picker-close:hover { background:#f1f5f2; }
+    @@media (max-width:600px) { .checkout-address-summary { align-items:flex-start; flex-direction:column; } .checkout-address-actions { width:100%; } }
+</style>
+
+<div class="container checkout-page">
+    <h2>Xác nhận thông tin thanh toán</h2>
     <hr />
+
+    <section class="checkout-address-card" aria-labelledby="shipping-address-title">
+        <h4 class="checkout-address-heading" id="shipping-address-title"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Địa chỉ nhận hàng</h4>
+        <div class="checkout-address-summary">
+            <div class="checkout-address-details" id="selectedAddressSummary">
+                @if (selectedAddress != null)
+                {
+                    <strong>@selectedAddress.HoTen</strong><span>@selectedAddress.SoDienThoai</span><br />
+                    <span>@selectedAddress.DiaChi</span>
+                    if (selectedAddress.MacDinh) { <span class="checkout-address-default">Mặc định</span> }
+                }
+                else
+                {
+                    <strong>@Model.CustomerInfo.HoTen</strong><span>@Model.CustomerInfo.SoDienThoai</span><br />
+                    <span>@Model.CustomerInfo.DiaChi</span>
+                }
+            </div>
+            <div class="checkout-address-actions">
+                @if (addresses.Any())
+                {
+                    <button type="button" class="btn btn-default" id="openAddressPicker">Thay đổi</button>
+                }
+                <a href="@Url.Action("DiaChi", "DonHang", new { returnToCheckout = true })">Quản lý địa chỉ</a>
+            </div>
+        </div>
+    </section>
+
+    @if (addresses.Any())
+    {
+        <dialog class="checkout-address-picker" id="addressPicker" aria-labelledby="addressPickerTitle">
+            <div class="checkout-picker-header">
+                <h3 id="addressPickerTitle">Địa chỉ của tôi</h3>
+                <button type="button" class="checkout-picker-close" id="closeAddressPicker" aria-label="Đóng">&times;</button>
+            </div>
+            <div class="checkout-picker-body">
+                @foreach (var address in addresses)
+                {
+                    <label class="checkout-address-option">
+                        <input type="radio" name="addressChoice" value="@address.MaDiaChi"
+                               data-name="@address.HoTen" data-phone="@address.SoDienThoai" data-address="@address.DiaChi"
+                               data-default="@address.MacDinh.ToString().ToLowerInvariant()"
+                               checked="@(selectedAddress != null && selectedAddress.MaDiaChi == address.MaDiaChi ? "checked" : null)" />
+                        <span>
+                            <span class="checkout-address-option-name">@address.HoTen</span>
+                            <span class="checkout-address-option-phone">@address.SoDienThoai</span>
+                            <span class="checkout-address-option-text">@address.DiaChi</span>
+                            @if (address.MacDinh) { <span class="checkout-address-default">Mặc định</span> }
+                        </span>
+                    </label>
+                }
+            </div>
+            <div class="checkout-picker-footer">
+                <a href="@Url.Action("DiaChi", "DonHang", new { returnToCheckout = true })">Thêm địa chỉ mới</a>
+                <button type="button" class="btn btn-primary" id="confirmAddressChoice">Xác nhận địa chỉ</button>
+            </div>
+        </dialog>
+    }
 
     <div class="row">
         <div class="col-md-7">
-            <h4>Thông tin Giao hàng</h4>
-
             @using (Html.BeginForm("Checkout", "DonHang", FormMethod.Post))
             {
                 @Html.AntiForgeryToken()
-
+                <input type="hidden" name="MaDiaChi" id="MaDiaChi" value="@(selectedAddress?.MaDiaChi.ToString() ?? "")" />
+                if (!addresses.Any())
+                {
+                    <h4>Thông tin giao hàng</h4>
+                    <div class="form-group">
+                        <label for="HoTenNhan">Họ và tên người nhận</label>
+                        <input id="HoTenNhan" type="text" name="HoTenNhan" class="form-control" value="@Model.CustomerInfo.HoTen" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="SoDienThoaiNhan">Số điện thoại</label>
+                        <input id="SoDienThoaiNhan" type="tel" name="SoDienThoaiNhan" class="form-control" value="@Model.CustomerInfo.SoDienThoai" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="DiaChiGiao">Địa chỉ giao hàng</label>
+                        <textarea id="DiaChiGiao" name="DiaChiGiao" class="form-control" rows="3" required>@Model.CustomerInfo.DiaChi</textarea>
+                    </div>
+                }
                 <div class="form-group">
-                    <label>Họ và Tên Người nhận</label>
-                    <input type="text" name="HoTenNhan" class="form-control" value="@Model.CustomerInfo.HoTen" required />
+                    <label for="GhiChu">Ghi chú (tùy chọn)</label>
+                    <textarea id="GhiChu" name="GhiChu" class="form-control" rows="2"></textarea>
                 </div>
-
-                <div class="form-group">
-                    <label>Số điện thoại</label>
-                    <input type="tel" name="SoDienThoaiNhan" class="form-control" value="@Model.CustomerInfo.SoDienThoai" required />
-                </div>
-
-                <div class="form-group">
-                    <label>Địa chỉ Giao hàng</label>
-                    <textarea name="DiaChiGiao" class="form-control" rows="3" required>@Model.CustomerInfo.DiaChi</textarea>
-                </div>
-
-                <div class="form-group">
-                    <label>Ghi chú (tùy chọn)</label>
-                    <textarea name="GhiChu" class="form-control" rows="2"></textarea>
-                </div>
-
                 <hr />
-
-                <button type="submit" class="btn btn-primary btn-lg" style="background-color: #f36f21; border-color: #f36f21;">
-                    Thanh toán khi nhận hàng
-                </button>
-
-                <button type="submit"
-                        formaction="@Url.Action("PaymentMoMo", "DonHang")"
-                        class="btn btn-danger btn-lg"
-                        style="background-color: #a50064; border-color: #a50064; color: white; margin-left: 10px; display: inline-flex; align-items: center;">
-                    <img src="@Url.Content("~/Content/images/logo_momo.png")"
-                         alt="MoMo Logo"
-                         style="width: 25px; height: 25px; margin-right: 8px; background-color: white; border-radius: 4px; padding: 2px;" />
+                <button type="submit" class="btn btn-primary btn-lg">Thanh toán khi nhận hàng</button>
+                <button type="submit" formaction="@Url.Action("Checkout", "DonHang")" name="PhuongThucThanhToan" value="QR" class="btn btn-success btn-lg">QR Agribank</button>
+                <button type="submit" formaction="@Url.Action("PaymentMoMo", "DonHang")" class="btn btn-danger btn-lg" style="background-color:#a50064;border-color:#a50064;color:white;margin-left:10px;display:inline-flex;align-items:center">
+                    <img src="@Url.Content("~/Content/images/logo_momo.png")" alt="MoMo" style="width:25px;height:25px;margin-right:8px;background-color:white;border-radius:4px;padding:2px" />
                     @(ViewBag.MoMoDemoMode == true ? "Thanh toán MoMo (mô phỏng)" : "Thanh toán qua MoMo")
                 </button>
                 if (ViewBag.MoMoDemoMode == true)
-                {
-                    <p class="small text-muted mt-2">Chế độ mô phỏng để trình diễn; không kết nối ví và không trừ tiền thật.</p>
-                }
+                { <p class="small text-muted mt-2">Chế độ mô phỏng để trình diễn; không kết nối ví và không trừ tiền thật.</p> }
             }
         </div>
 
-        <div class="col-md-5" style="background-color: #f9f9f9; padding: 15px; border-radius: 8px;">
-            <h4>Tóm tắt Đơn hàng (@Model.CartItems.Count sản phẩm)</h4>
-
+        <div class="col-md-5" style="background-color:#f9f9f9;padding:15px;border-radius:8px">
+            <h4>Tóm tắt đơn hàng (@Model.CartItems.Count sản phẩm)</h4>
             @foreach (var item in Model.CartItems)
             {
-                <div style="display: flex; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid #eee;">
-                    <img src="@Url.Content("~/Content/images/" + (item.HinhAnh ?? "default.jpg"))" style="width: 60px; margin-right: 10px;" />
-                    <div style="flex-grow: 1;">
-                        <strong>@item.TenSanPham</strong> <br />
-                        <span style="font-size: 0.9em; color: #777;">SL: @item.SoLuong</span>
-                    </div>
-                    <div style="font-weight: bold;">
-                        @item.ThanhTien.ToString("N0")đ
-                    </div>
+                <div style="display:flex;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid #eee">
+                    <img src="@Url.Content("~/Content/images/" + (item.HinhAnh ?? "default.jpg"))" alt="@item.TenSanPham" style="width:60px;height:60px;object-fit:cover;margin-right:10px" />
+                    <div style="flex-grow:1"><strong>@item.TenSanPham</strong><br /><span style="font-size:.9em;color:#777">SL: @item.SoLuong</span></div>
+                    <div style="font-weight:bold">@item.ThanhTien.ToString("N0")đ</div>
                 </div>
             }
             <hr />
-            <h3 style="text-align: right;">
-                Tổng cộng: <span style="color: #f36f21;">@Model.Total.ToString("N0")đ</span>
-            </h3>
+            <h3 style="text-align:right">Tổng cộng: <span style="color:#f36f21">@Model.Total.ToString("N0")đ</span></h3>
         </div>
     </div>
 </div>
+
+<script>
+(function () {
+    var dialog = document.getElementById('addressPicker');
+    if (!dialog) return;
+    var selectedId = document.getElementById('MaDiaChi');
+    var summary = document.getElementById('selectedAddressSummary');
+    document.getElementById('openAddressPicker').addEventListener('click', function () { dialog.showModal(); });
+    document.getElementById('closeAddressPicker').addEventListener('click', function () { dialog.close(); });
+    document.getElementById('confirmAddressChoice').addEventListener('click', function () {
+        var choice = dialog.querySelector('input[name="addressChoice"]:checked');
+        if (!choice) return;
+        selectedId.value = choice.value;
+        var strong = document.createElement('strong'); strong.textContent = choice.dataset.name || '';
+        var phone = document.createElement('span'); phone.textContent = choice.dataset.phone || '';
+        var address = document.createElement('span'); address.textContent = choice.dataset.address || '';
+        summary.replaceChildren(strong, phone, document.createElement('br'), address);
+        if (choice.dataset.default === 'true') {
+            var badge = document.createElement('span'); badge.className = 'checkout-address-default'; badge.textContent = 'Mặc định'; summary.appendChild(document.createElement('br')); summary.appendChild(badge);
+        }
+        dialog.close();
+    });
+    dialog.addEventListener('click', function (event) { if (event.target === dialog) dialog.close(); });
+})();
+</script>

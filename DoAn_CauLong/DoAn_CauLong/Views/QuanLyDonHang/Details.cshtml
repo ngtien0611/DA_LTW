@@ -29,6 +29,7 @@
                 <tr><th>Người đặt:</th><td>@Model.KhachHang.HoTen</td></tr>
                 <tr><th>Địa chỉ giao:</th><td>@Model.DiaChiGiaoHang</td></tr>
                 <tr><th>Số điện thoại:</th><td>@Model.SoDienThoaiNhanHang</td></tr>
+                @if (!string.IsNullOrEmpty(Model.GhiChu)) { <tr><th>Ghi chú:</th><td>@Model.GhiChu</td></tr> }
             </table>
 
             <h4>Chi tiết sản phẩm</h4>
@@ -76,14 +77,14 @@
             <hr />
 
             @* Nút chuyển sang "Đang xử lý" *@
-            @if (Model.TrangThai == "Chờ xác nhận")
+            @if (Model.TrangThai == "Chờ xác nhận" || Model.TrangThai == "Yêu cầu hủy")
             {
                 using (Html.BeginForm("SetTrangThai", "QuanLyDonHang", FormMethod.Post, new { @class = "form-group" }))
                 {
                     @Html.AntiForgeryToken()
                     @Html.Hidden("id", Model.MaDonHang)
-                    @Html.Hidden("trangThaiMoi", "Đang xử lý")
-                    <button type="submit" class="btn btn-primary btn-block">Xác nhận (Chuyển sang Đang xử lý)</button>
+                    @Html.Hidden("trangThaiMoi", Model.TrangThai == "Yêu cầu hủy" ? "Đã hủy" : "Đang xử lý")
+                    <button type="submit" class="btn btn-primary btn-block">@(Model.TrangThai == "Yêu cầu hủy" ? "Xác nhận hủy đơn" : "Xác nhận (Chuyển sang Đang xử lý)")</button>
                 }
             }
 
@@ -112,7 +113,7 @@
             }
 
             @* Nút "Hủy đơn" (hiển thị nếu chưa hoàn thành) *@
-            @if (Model.TrangThai != "Đã hoàn thành" && Model.TrangThai != "Đã hủy")
+            @if (Model.TrangThai != "Đã hoàn thành" && Model.TrangThai != "Đã hủy" && Model.TrangThai != "Yêu cầu hủy")
             {
                 using (Html.BeginForm("SetTrangThai", "QuanLyDonHang", FormMethod.Post, new { @class = "form-group", style = "margin-top: 20px;" }))
                 {

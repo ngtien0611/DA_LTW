@@ -82,9 +82,11 @@
 
 </style>
 <form class="review-form" action="@Url.Action("SubmitReview", "ThemPhanHoiSP")" method="post">
+    @Html.AntiForgeryToken()
     <input type="hidden" name="maSP" value="@ViewBag.MaSanPham" />
 
-    <label>Đánh giá:</label>
+    <label>Đánh giá sản phẩm sau khi mua hàng:</label>
+    @if (TempData["Message"] != null) { <p>@TempData["Message"]</p> }
     <div class="star-rating">
         <input type="radio" id="star5" name="danhGia" value="5" required />
         <label for="star5" title="5 sao"><i class="fa fa-star"></i></label>

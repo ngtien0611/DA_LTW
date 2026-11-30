@@ -186,6 +186,23 @@ namespace DoAn_CauLong.Controllers
             return Redirect(Request.UrlReferrer?.ToString() ?? Url.Action("Index"));
         }
 
+        [HttpPost, CheckLogin, ValidateAntiForgeryToken]
+        public ActionResult BuyNow(int chiTietId, int quantity)
+        {
+            var variant = data.ChiTietSanPhams.Include(c => c.SanPham).FirstOrDefault(c => c.MaChiTiet == chiTietId);
+            if (variant == null || quantity < 1 || quantity > (variant.SoLuongTon ?? 0))
+            {
+                TempData["Error"] = "Sản phẩm không tồn tại hoặc không đủ số lượng.";
+                return RedirectToAction("ChiTietSanPham", new { id = variant?.MaSanPham ?? 0 });
+            }
+            Session["BuyNowItem"] = new DoAn_CauLong.ViewModels.CartItemViewModel
+            {
+                MaChiTietSanPham = chiTietId, SoLuong = quantity, TenSanPham = variant.SanPham.TenSanPham,
+                GiaBan = variant.GiaBan ?? variant.SanPham.GiaGoc ?? 0, HinhAnh = variant.HinhAnh ?? variant.SanPham.HinhAnhDaiDien
+            };
+            return RedirectToAction("Checkout", "DonHang");
+        }
+
         // Action: Xem Giỏ hàng
         [CheckLogin]
         public ActionResult ViewCart()
