@@ -568,7 +568,7 @@
                     $.get('@Url.Action("GetCartCount", "GioHang")')
                         .done(function (data) {
 
-                 $('.cart-count').text(data);
+                 $('.cart-btn .cart-count').text(data);
                         });
  } catch (e) { }
             }

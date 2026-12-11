@@ -84,6 +84,7 @@
 <form class="review-form" action="@Url.Action("SubmitReview", "ThemPhanHoiSP")" method="post">
     @Html.AntiForgeryToken()
     <input type="hidden" name="maSP" value="@ViewBag.MaSanPham" />
+    <input type="hidden" name="maDH" value="@ViewBag.MaDonHang" />
 
     <label>Đánh giá sản phẩm sau khi mua hàng:</label>
     @if (TempData["Message"] != null) { <p>@TempData["Message"]</p> }

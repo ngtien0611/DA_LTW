@@ -1,114 +1,115 @@
-﻿using DoAn_CauLong.Models;
+using DoAn_CauLong.Models;
 using System;
-using System.Collections.Generic;
+using System.Data;
+using System.Data.Entity;
 using System.Data.SqlClient;
 using System.Linq;
-using System.Web;
 using System.Web.Mvc;
-using System.Data.Entity; 
 
 namespace DoAn_CauLong.Controllers
 {
     public class ThemPhanHoiSPController : Controller
     {
-        private QLDN_CAULONGEntities data = new QLDN_CAULONGEntities();
+        private readonly QLDN_CAULONGEntities data = new QLDN_CAULONGEntities();
 
-        // Hàm hỗ trợ: Lấy MaKhachHang từ MaTaiKhoan
         private int? GetMaKhachHangFromTaiKhoan(int maTaiKhoan)
         {
-            
-            var khachHang = data.KhachHangs.FirstOrDefault(kh => kh.MaTaiKhoan == maTaiKhoan);
-            return khachHang?.MaKhachHang;
+            var customer = data.KhachHangs.FirstOrDefault(kh => kh.MaTaiKhoan == maTaiKhoan);
+            return customer?.MaKhachHang;
         }
 
-        public ActionResult ReviewForm(int maSP)
+        private bool DonHangDuDieuKien(int maDonHang, int maKhachHang, int maSanPham)
         {
-            if (Session["MaTaiKhoan"] == null)
-            {
-                TempData["Message"] = "Bạn cần đăng nhập để gửi phản hồi!";
-                
-                return RedirectToAction("ChiTietSanPham", "Home", new { id = maSP });
-            }
+            return data.DonHangs.Any(d => d.MaDonHang == maDonHang
+                && d.MaKhachHang == maKhachHang
+                && (d.TrangThai == "Đã hoàn thành"
+                    || d.TrangThai == "Đã thanh toán bằng MoMo"
+                    || d.TrangThai == "Đã thanh toán MoMo"
+                    || d.TrangThai == "Đã thanh toán MoMo (mô phỏng)")
+                && d.ChiTietDonHangs.Any(ct => ct.ChiTietSanPham.MaSanPham == maSanPham));
+        }
+
+        private bool DonHangDaDuocDanhGia(int maDonHang, int maKhachHang)
+        {
+            return data.Database.SqlQuery<int>(
+                "SELECT COUNT(1) FROM PhanHoi WHERE MaDonHang = @MaDonHang AND MaKhachHang = @MaKhachHang",
+                new SqlParameter("@MaDonHang", maDonHang),
+                new SqlParameter("@MaKhachHang", maKhachHang)).Single() > 0;
+        }
+
+        [CheckLogin]
+        public ActionResult ReviewForm(int maSP, int maDH)
+        {
+            if (Session["MaTaiKhoan"] == null) return RedirectToAction("DangNhap", "TaiKhoan");
             int maTaiKhoan = (int)Session["MaTaiKhoan"];
             int? maKhachHang = GetMaKhachHangFromTaiKhoan(maTaiKhoan);
-            bool daMua = maKhachHang.HasValue && data.DonHangs.Any(d => d.MaKhachHang == maKhachHang.Value
-                && (d.TrangThai == "Đã hoàn thành" || d.TrangThai == "Đã thanh toán bằng MoMo" || d.TrangThai == "Đã thanh toán MoMo" || d.TrangThai == "Đã thanh toán MoMo (mô phỏng)")
-                && d.ChiTietDonHangs.Any(ct => ct.ChiTietSanPham.MaSanPham == maSP));
-            if (!daMua) { TempData["Message"] = "Bạn chỉ có thể đánh giá sản phẩm sau khi đơn hàng chứa sản phẩm đã hoàn thành."; return RedirectToAction("ChiTietSanPham", "Home", new { id = maSP }); }
-            ViewBag.DaMua = true;
+            if (!maKhachHang.HasValue || !DonHangDuDieuKien(maDH, maKhachHang.Value, maSP))
+            {
+                TempData["Error"] = "Đơn hàng không hợp lệ để đánh giá sản phẩm này.";
+                return RedirectToAction("Details", "DonHang", new { id = maDH });
+            }
+
+            if (DonHangDaDuocDanhGia(maDH, maKhachHang.Value))
+            {
+                TempData["Error"] = "Đơn hàng này đã được đánh giá rồi.";
+                return RedirectToAction("Details", "DonHang", new { id = maDH });
+            }
+
             ViewBag.MaSanPham = maSP;
+            ViewBag.MaDonHang = maDH;
             return View();
         }
 
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public ActionResult SubmitReview(int maSP, int danhGia, string noiDung)
+        [HttpPost, CheckLogin, ValidateAntiForgeryToken]
+        public ActionResult SubmitReview(int maSP, int maDH, int danhGia, string noiDung)
         {
-            if (Session["MaTaiKhoan"] == null)
+            if (Session["MaTaiKhoan"] == null) return RedirectToAction("DangNhap", "TaiKhoan");
+            int? maKhachHang = GetMaKhachHangFromTaiKhoan((int)Session["MaTaiKhoan"]);
+            if (!maKhachHang.HasValue || !DonHangDuDieuKien(maDH, maKhachHang.Value, maSP))
             {
-                TempData["Message"] = "Bạn cần đăng nhập để gửi phản hồi!";
-                return RedirectToAction("ChiTietSanPham", "Home", new { id = maSP });
+                TempData["Error"] = "Đơn hàng không hợp lệ để đánh giá sản phẩm này.";
+                return RedirectToAction("Details", "DonHang", new { id = maDH });
             }
-
-            int maTaiKhoan = (int)Session["MaTaiKhoan"]; 
-
-            // 1. Lấy Mã Khách Hàng (MaKH) thực tế từ Mã Tài Khoản (MaTaiKhoan)
-            int? maKHNullable = GetMaKhachHangFromTaiKhoan(maTaiKhoan);
-
-            if (!maKHNullable.HasValue)
-            {
-                
-                TempData["Message"] = "Lỗi: Tài khoản đăng nhập không phải là Khách hàng và không thể gửi đánh giá.";
-                return RedirectToAction("ChiTietSanPham", "Home", new { id = maSP });
-            }
-            int maKH = maKHNullable.Value;
 
             if (danhGia < 1 || danhGia > 5 || string.IsNullOrWhiteSpace(noiDung))
-            { TempData["Message"] = "Vui lòng chọn số sao và nhập bình luận."; return RedirectToAction("ChiTietSanPham", "Home", new { id = maSP }); }
-            bool daMua = data.DonHangs.Any(d => d.MaKhachHang == maKH
-                && (d.TrangThai == "Đã hoàn thành" || d.TrangThai == "Đã thanh toán bằng MoMo" || d.TrangThai == "Đã thanh toán MoMo" || d.TrangThai == "Đã thanh toán MoMo (mô phỏng)")
-                && d.ChiTietDonHangs.Any(ct => ct.ChiTietSanPham.MaSanPham == maSP));
-            if (!daMua) { TempData["Message"] = "Bạn chỉ có thể đánh giá sản phẩm sau khi đơn hàng chứa sản phẩm đã hoàn thành."; return RedirectToAction("ChiTietSanPham", "Home", new { id = maSP }); }
+            {
+                TempData["Error"] = "Vui lòng chọn số sao và nhập bình luận.";
+                return RedirectToAction("ReviewForm", new { maSP, maDH });
+            }
+
+            if (DonHangDaDuocDanhGia(maDH, maKhachHang.Value))
+            {
+                TempData["Error"] = "Đơn hàng này đã được đánh giá rồi.";
+                return RedirectToAction("Details", "DonHang", new { id = maDH });
+            }
 
             try
             {
-                var parameters = new[]
-                {
-                    new SqlParameter("@NoiDung", noiDung ?? (object)DBNull.Value),
+                data.Database.ExecuteSqlCommand(
+                    "INSERT INTO PhanHoi (NoiDung, NgayPhanHoi, DanhGia, MaKhachHang, MaSanPham, MaDonHang) VALUES (@NoiDung, GETDATE(), @DanhGia, @MaKH, @MaSP, @MaDonHang)",
+                    new SqlParameter("@NoiDung", SqlDbType.NVarChar, 255) { Value = noiDung.Trim() },
                     new SqlParameter("@DanhGia", danhGia),
-                    new SqlParameter("@MaKH", maKH), // Dùng MaKH đã tra cứu
-                    new SqlParameter("@MaSP", maSP)
-                };
-
-                // 2. Thực thi Stored Procedure
-                int rowsAffected = data.Database.ExecuteSqlCommand(
-                    "EXEC THEMPHANHOI @NoiDung, @DanhGia, @MaKH, @MaSP",
-                    parameters
-                );
-
-                if (rowsAffected > 0)
-                {
-                    TempData["Message"] = "Gửi đánh giá thành công!";
-                }
-                else
-                {
-                    TempData["Message"] = "Thêm phản hồi thành công";
-                }
+                    new SqlParameter("@MaKH", maKhachHang.Value),
+                    new SqlParameter("@MaSP", maSP),
+                    new SqlParameter("@MaDonHang", maDH));
+                TempData["Success"] = "Gửi đánh giá thành công.";
             }
-            catch (Exception ex)
+            catch (SqlException ex) when (ex.Number == 2601 || ex.Number == 2627)
             {
-                
-                string errorMessage = ex.Message;
-                if (ex.InnerException is SqlException sqlEx)
-                {
-                    // Trích xuất lỗi SQL chi tiết để dễ dàng chẩn đoán
-                    errorMessage = $"Lỗi SQL ({sqlEx.Number}): {sqlEx.Message}";
-                }
-
-                TempData["Message"] = "Lỗi hệ thống khi gửi đánh giá: " + errorMessage;
+                TempData["Error"] = "Đơn hàng này đã được đánh giá rồi.";
+            }
+            catch (Exception)
+            {
+                TempData["Error"] = "Không thể gửi đánh giá lúc này. Vui lòng thử lại.";
             }
 
-            return RedirectToAction("ChiTietSanPham", "Home", new { id = maSP });
+            return RedirectToAction("Details", "DonHang", new { id = maDH });
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) data.Dispose();
+            base.Dispose(disposing);
         }
     }
 }

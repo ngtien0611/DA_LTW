@@ -367,6 +367,9 @@ namespace DoAn_CauLong.Controllers
                              .OrderByDescending(d => d.NgayDat)
                              .ToList();
 
+            ViewBag.DaDanhGiaDonHangs = data.Database.SqlQuery<int>(
+                "SELECT DISTINCT MaDonHang FROM PhanHoi WHERE MaKhachHang = @MaKH AND MaDonHang IS NOT NULL",
+                new System.Data.SqlClient.SqlParameter("@MaKH", maKhachHang)).ToList();
             return View(orders);
         }
 
@@ -392,6 +395,10 @@ namespace DoAn_CauLong.Controllers
                 return RedirectToAction("Index");
             }
 
+            ViewBag.DaDanhGiaDonHang = data.Database.SqlQuery<int>(
+                "SELECT COUNT(1) FROM PhanHoi WHERE MaDonHang = @MaDonHang AND MaKhachHang = @MaKH",
+                new System.Data.SqlClient.SqlParameter("@MaDonHang", id),
+                new System.Data.SqlClient.SqlParameter("@MaKH", maKhachHang)).Single() > 0;
             return View(order);
         }
 
@@ -489,7 +496,8 @@ namespace DoAn_CauLong.Controllers
                 return RedirectToAction("Checkout");
             }
 
-            // 2. Lấy giỏ hàng từ DB (Kèm thông tin Khuyến Mãi để tính giá)
+            // Mua ngay thanh toán trực tiếp từ Session, không lấy sản phẩm trong giỏ hàng.
+            var buyNow = Session["BuyNowItem"] as CartItemViewModel;
             var cartItems = data.GioHangs
                 .Where(g => g.MaKhachHang == maKhachHang)
                 .Include(g => g.ChiTietSanPham)
@@ -497,7 +505,28 @@ namespace DoAn_CauLong.Controllers
                 .Include(g => g.ChiTietSanPham.SanPham.KhuyenMai) // QUAN TRỌNG: Include Khuyến mãi
                 .ToList();
 
-            if (!cartItems.Any()) return RedirectToAction("Index", "Home");
+            if (buyNow != null)
+            {
+                var variant = data.ChiTietSanPhams
+                    .Include(c => c.SanPham)
+                    .Include(c => c.SanPham.KhuyenMai)
+                    .FirstOrDefault(c => c.MaChiTiet == buyNow.MaChiTietSanPham);
+                cartItems = variant == null
+                    ? new List<GioHang>()
+                    : new List<GioHang> { new GioHang
+                    {
+                        MaKhachHang = maKhachHang,
+                        MaChiTietSanPham = buyNow.MaChiTietSanPham,
+                        SoLuong = buyNow.SoLuong,
+                        ChiTietSanPham = variant
+                    } };
+            }
+
+            if (!cartItems.Any())
+            {
+                TempData["Error"] = "Không có sản phẩm hợp lệ để thanh toán. Vui lòng kiểm tra lại giỏ hàng.";
+                return RedirectToAction("Checkout");
+            }
 
             // 3. Tính tổng tiền dựa trên GIÁ THỰC TẾ (đã trừ khuyến mãi)
             decimal total = 0;
@@ -530,7 +559,8 @@ namespace DoAn_CauLong.Controllers
                         new System.Data.SqlClient.SqlParameter("@DiaChi", DiaChiGiao ?? "Tại cửa hàng"), // Fallback nếu null
                         new System.Data.SqlClient.SqlParameter("@SoDienThoai", SoDienThoaiNhan ?? "0000000000"),
                         new System.Data.SqlClient.SqlParameter("@GhiChu", (GhiChu ?? string.Empty)
-                            + (useDemoMode ? " (Thanh toán MoMo mô phỏng)" : " (Thanh toán qua MoMo)")),
+                            + (useDemoMode ? " (Thanh toán MoMo mô phỏng)" : " (Thanh toán qua MoMo)")
+                            + (buyNow != null ? " (Mua ngay)" : string.Empty)),
                         maDHParam
                     );
 
@@ -564,6 +594,7 @@ namespace DoAn_CauLong.Controllers
                 catch (Exception)
                 {
                     transaction.Rollback();
+                    TempData["Error"] = "Không thể tạo đơn hàng thanh toán MoMo. Vui lòng thử lại.";
                     return RedirectToAction("Checkout"); // Quay lại nếu lỗi tạo đơn
                 }
             }
@@ -720,12 +751,18 @@ namespace DoAn_CauLong.Controllers
                     }
 
                     order.TrangThai = "Đã thanh toán MoMo (mô phỏng)";
-                    var cartItems = data.GioHangs.Where(g => g.MaKhachHang == maKhachHang).ToList();
-                    data.GioHangs.RemoveRange(cartItems);
+                    if (order.GhiChu == null || !order.GhiChu.Contains("(Mua ngay)"))
+                    {
+                        var cartItems = data.GioHangs.Where(g => g.MaKhachHang == maKhachHang).ToList();
+                        data.GioHangs.RemoveRange(cartItems);
+                    }
                     data.SaveChanges();
                     transaction.Commit();
 
-                    Session["GioHangCount"] = 0;
+                    if (order.GhiChu == null || !order.GhiChu.Contains("(Mua ngay)"))
+                        Session["GioHangCount"] = 0;
+                    else
+                        Session.Remove("BuyNowItem");
                     TempData["Success"] = "Thanh toán MoMo mô phỏng thành công. Không có tiền thật được trừ.";
                     return RedirectToAction("Details", new { id = id });
                 }
@@ -755,7 +792,9 @@ namespace DoAn_CauLong.Controllers
                 data.SaveChanges();
             }
 
-            return RedirectToAction("ViewCart", "Home");
+            return order != null && order.GhiChu != null && order.GhiChu.Contains("(Mua ngay)")
+                ? (ActionResult)RedirectToAction("Checkout")
+                : RedirectToAction("ViewCart", "Home");
         }
 
         // Hàm gửi request POST (Helper private)
@@ -941,15 +980,19 @@ namespace DoAn_CauLong.Controllers
                     order.TrangThai = "Đã thanh toán bằng MoMo";
                     data.Entry(order).State = EntityState.Modified;
 
-                    // Xóa giỏ hàng của khách này
-                    if (order.MaKhachHang != null)
+                    // Mua ngay không dùng giỏ, nên giữ nguyên giỏ hàng hiện có.
+                    bool isBuyNow = order.GhiChu != null && order.GhiChu.Contains("(Mua ngay)");
+                    if (order.MaKhachHang != null && !isBuyNow)
                     {
                         var cartItems = data.GioHangs.Where(g => g.MaKhachHang == order.MaKhachHang).ToList();
                         data.GioHangs.RemoveRange(cartItems);
                     }
 
                     data.SaveChanges();
-                    Session["GioHangCount"] = 0;
+                    if (isBuyNow)
+                        Session.Remove("BuyNowItem");
+                    else
+                        Session["GioHangCount"] = 0;
 
                     ViewBag.Message = "Giao dịch thành công!";
                     ViewBag.IsSuccess = true;

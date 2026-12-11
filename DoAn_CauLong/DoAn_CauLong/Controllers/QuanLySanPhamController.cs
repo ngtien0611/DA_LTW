@@ -253,9 +253,11 @@ namespace DoAn_CauLong.Controllers
             }
             else
             {
-                // Lấy năm mới nhất có đơn hàng "Đã hoàn thành" trong DB
+                // Lấy năm mới nhất có đơn đã ghi nhận doanh thu trong DB
                 var namCoDuLieu = data.Database.SqlQuery<int>(
-                    "SELECT TOP 1 YEAR(NgayDat) FROM DonHang WHERE TrangThai = N'Đã hoàn thành' ORDER BY NgayDat DESC"
+                    @"SELECT TOP 1 YEAR(NgayDat) FROM DonHang
+                      WHERE TrangThai IN (N'Đã hoàn thành', N'Đã thanh toán bằng MoMo', N'Đã thanh toán MoMo', N'Đã thanh toán MoMo (mô phỏng)')
+                      ORDER BY NgayDat DESC"
                 ).FirstOrDefault();
 
                 namHienTai = namCoDuLieu > 0 ? namCoDuLieu : DateTime.Now.Year;
@@ -263,7 +265,9 @@ namespace DoAn_CauLong.Controllers
 
             // Lấy danh sách các năm có dữ liệu để hiển thị bộ chọn năm
             var danhSachNam = data.Database.SqlQuery<int>(
-                "SELECT DISTINCT YEAR(NgayDat) FROM DonHang WHERE TrangThai = N'Đã hoàn thành' ORDER BY 1 DESC"
+                @"SELECT DISTINCT YEAR(NgayDat) FROM DonHang
+                  WHERE TrangThai IN (N'Đã hoàn thành', N'Đã thanh toán bằng MoMo', N'Đã thanh toán MoMo', N'Đã thanh toán MoMo (mô phỏng)')
+                  ORDER BY 1 DESC"
             ).ToList();
 
             // 1. Doanh thu theo năm (trả về 1 record)
@@ -297,7 +301,7 @@ namespace DoAn_CauLong.Controllers
                 LEFT JOIN ChiTietSanPham ctsp ON sp.MaSanPham = ctsp.MaSanPham
                 LEFT JOIN ChiTietDonHang ctdh ON ctdh.MaChiTietSanPham = ctsp.MaChiTiet
                 LEFT JOIN DonHang dh ON ctdh.MaDonHang = dh.MaDonHang
-                    AND dh.TrangThai = N'Đã hoàn thành'
+                    AND dh.TrangThai IN (N'Đã hoàn thành', N'Đã thanh toán bằng MoMo', N'Đã thanh toán MoMo', N'Đã thanh toán MoMo (mô phỏng)')
                 GROUP BY sp.TenSanPham
                 ORDER BY TongSoLuongBan DESC
             ").ToList();

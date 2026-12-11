@@ -1,10 +1,54 @@
 @{ ViewBag.Title = "Chat với nhân viên"; }
 <div class="container" style="max-width:760px;padding:25px">
-    <h2>Chat với nhân viên</h2>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <h2 style="margin:0">Chat với nhân viên</h2>
+        <button type="button" id="clearChat" class="btn btn-default" title="Ẩn lịch sử chat cũ trên trình duyệt này; nhân viên vẫn xem được">
+            <i aria-hidden="true"></i> Xóa chat
+        </button>
+    </div>
     <div id="messages" style="height:380px;overflow:auto;border:1px solid #ddd;padding:15px;margin-bottom:12px"></div>
     @using (Html.BeginForm("Send", "Chat", FormMethod.Post, new { id="chatForm" }))
     { @Html.AntiForgeryToken() <div class="input-group"><input id="message" class="form-control" maxlength="2000" placeholder="Nhập tin nhắn..." required /><span class="input-group-btn"><button class="btn btn-primary">Gửi</button></span></div> }
 </div>
 <script>
-(function(){var last=0, box=document.getElementById('messages');function refresh(){fetch('@Url.Action("Messages", "Chat")?after='+last).then(r=>r.json()).then(rows=>{rows.forEach(m=>{last=Math.max(last,m.MaTinNhan);var p=document.createElement('p');p.textContent=(m.LaNhanVien?'Nhân viên: ':'Bạn: ')+m.NoiDung+' · '+new Date(parseInt(m.NgayGui.substr(6))).toLocaleString('vi-VN');box.appendChild(p);});if(rows.length)box.scrollTop=box.scrollHeight;});}document.getElementById('chatForm').addEventListener('submit',function(e){e.preventDefault();var input=document.getElementById('message');var form=new FormData(this);form.append('noiDung',input.value);fetch(this.action,{method:'POST',body:form}).then(()=>{input.value='';refresh();});});refresh();setInterval(refresh,2500);})();
+(function(){
+    var accountId='@Session["MaTaiKhoan"]';
+    var storageKey='chat-cleared-after-'+accountId;
+    var last=parseInt(localStorage.getItem(storageKey)||'0',10)||0;
+    var loading=false, loaded=false, box=document.getElementById('messages');
+    var clearButton=document.getElementById('clearChat');
+    clearButton.disabled=true;
+    function refresh(){
+        if(loading)return;
+        loading=true;
+        fetch('@Url.Action("Messages", "Chat")?after='+last)
+            .then(r=>r.json())
+            .then(rows=>{
+                rows.forEach(m=>{
+                    last=Math.max(last,m.MaTinNhan);
+                    var p=document.createElement('p');
+                    p.textContent=(m.LaNhanVien?'Nhân viên: ':'Bạn: ')+m.NoiDung+' · '+new Date(parseInt(m.NgayGui.substr(6))).toLocaleString('vi-VN');
+                    box.appendChild(p);
+                });
+                if(rows.length)box.scrollTop=box.scrollHeight;
+            })
+            .finally(()=>{
+                loading=false;
+                loaded=true;
+                clearButton.disabled=false;
+            });
+    }
+    clearButton.addEventListener('click',function(){
+        if(!loaded)return;
+        box.textContent='';
+        localStorage.setItem(storageKey,String(last));
+    });
+    document.getElementById('chatForm').addEventListener('submit',function(e){
+        e.preventDefault();
+        var input=document.getElementById('message'),form=new FormData(this);
+        form.append('noiDung',input.value);
+        fetch(this.action,{method:'POST',body:form}).then(()=>{input.value='';refresh();});
+    });
+    refresh();setInterval(refresh,2500);
+})();
 </script>
