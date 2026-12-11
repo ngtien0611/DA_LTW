@@ -27,7 +27,12 @@ namespace DoAn_CauLong.Controllers
         {
             using (var data = new QLDN_CAULONGEntities())
             {
-                int soThongBao = Session["SoThongBao"] != null ? (int)Session["SoThongBao"] : 0;
+                int soThongBao = data.Database.SqlQuery<int>(
+                    @"SELECT COUNT(1)
+                      FROM PhanHoi PH
+                      INNER JOIN KhachHang KH ON PH.MaKhachHang = KH.MaKhachHang
+                      INNER JOIN SanPham SP ON PH.MaSanPham = SP.MaSanPham
+                      WHERE PH.DanhGia <= 2").Single();
 
                 return Content(soThongBao.ToString());
             }

@@ -115,9 +115,13 @@
                     <td>@(item.DonGia?.ToString("N0"))đ</td>
                     <td>@item.SoLuong</td>
                     <td>@(item.ThanhTien?.ToString("N0"))đ</td>
-                    @if (Model.TrangThai == "Đã hoàn thành" || Model.TrangThai == "Đã thanh toán bằng MoMo" || Model.TrangThai == "Đã thanh toán MoMo" || Model.TrangThai == "Đã thanh toán MoMo (mô phỏng)")
+                    @if ((Model.TrangThai == "Đã hoàn thành" || Model.TrangThai == "Đã thanh toán bằng MoMo" || Model.TrangThai == "Đã thanh toán MoMo" || Model.TrangThai == "Đã thanh toán MoMo (mô phỏng)") && ViewBag.DaDanhGiaDonHang != true)
                     {
-                        <td>@Html.ActionLink("Đánh giá", "ReviewForm", "ThemPhanHoiSP", new { maSP = item.ChiTietSanPham.MaSanPham }, new { @class = "btn btn-success btn-sm" })</td>
+                        <td>@Html.ActionLink("Đánh giá", "ReviewForm", "ThemPhanHoiSP", new { maSP = item.ChiTietSanPham.MaSanPham, maDH = Model.MaDonHang }, new { @class = "btn btn-success btn-sm" })</td>
+                    }
+                    else if ((Model.TrangThai == "Đã hoàn thành" || Model.TrangThai == "Đã thanh toán bằng MoMo" || Model.TrangThai == "Đã thanh toán MoMo" || Model.TrangThai == "Đã thanh toán MoMo (mô phỏng)") && ViewBag.DaDanhGiaDonHang == true)
+                    {
+                        <td><span class="label label-success">Đã đánh giá đơn hàng</span></td>
                     }
                 </tr>
             }

@@ -1,6 +1,8 @@
 ﻿@model IEnumerable<DoAn_CauLong.Models.DonHang>
 @{
     ViewBag.Title = "Đơn hàng của tôi";
+    var daDanhGiaDonHangs = ViewBag.DaDanhGiaDonHangs as System.Collections.Generic.List<int>
+        ?? new System.Collections.Generic.List<int>();
 }
 
 <div class="container" style="padding: 20px;">
@@ -57,9 +59,13 @@
                         </td>
                         <td>
                             @Html.ActionLink("Xem Chi tiết", "Details", "DonHang", new { id = order.MaDonHang }, new { @class = "btn btn-info btn-sm" })
-                            @if (order.TrangThai == "Đã hoàn thành" || order.TrangThai == "Đã thanh toán bằng MoMo" || order.TrangThai == "Đã thanh toán MoMo" || order.TrangThai == "Đã thanh toán MoMo (mô phỏng)")
+                            @if ((order.TrangThai == "Đã hoàn thành" || order.TrangThai == "Đã thanh toán bằng MoMo" || order.TrangThai == "Đã thanh toán MoMo" || order.TrangThai == "Đã thanh toán MoMo (mô phỏng)") && !daDanhGiaDonHangs.Contains(order.MaDonHang))
                             {
                                 <a href="@Url.Action("Details", "DonHang", new { id = order.MaDonHang })#review-products" class="btn btn-success btn-sm" style="margin-left:5px">Đánh giá</a>
+                            }
+                            else if (daDanhGiaDonHangs.Contains(order.MaDonHang))
+                            {
+                                <span class="label label-success" style="margin-left:5px">Đã đánh giá</span>
                             }
                             @if (order.TrangThai == "Chờ xác nhận")
                             {

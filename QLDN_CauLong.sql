@@ -1222,7 +1222,7 @@ BEGIN
     FROM DonHang dh
     
     WHERE MONTH(dh.NgayDat) = @Thang AND YEAR(dh.NgayDat) = @Nam
-          AND dh.TrangThai = N'Đã hoàn thành'
+          AND dh.TrangThai IN (N'Đã hoàn thành', N'Đã thanh toán bằng MoMo', N'Đã thanh toán MoMo', N'Đã thanh toán MoMo (mô phỏng)')
     GROUP BY MONTH(dh.NgayDat), YEAR(dh.NgayDat)
 END
 DECLARE @NamHienTai INT = YEAR(GETDATE());
@@ -1241,7 +1241,7 @@ BEGIN
     FROM DonHang
     
     WHERE YEAR(NgayDat) = @Nam
-          AND TrangThai = N'Đã hoàn thành'
+          AND TrangThai IN (N'Đã hoàn thành', N'Đã thanh toán bằng MoMo', N'Đã thanh toán MoMo', N'Đã thanh toán MoMo (mô phỏng)')
     GROUP BY DATEPART(QUARTER, NgayDat), YEAR(NgayDat)
     ORDER BY Quy;
 END
@@ -1258,7 +1258,7 @@ BEGIN
     FROM DonHang
     
     WHERE YEAR(NgayDat) = @Nam
-          AND TrangThai = N'Đã hoàn thành'
+          AND TrangThai IN (N'Đã hoàn thành', N'Đã thanh toán bằng MoMo', N'Đã thanh toán MoMo', N'Đã thanh toán MoMo (mô phỏng)')
     GROUP BY YEAR(NgayDat)
 END
 GO
@@ -1273,7 +1273,7 @@ BEGIN
     FROM DonHang
     
     WHERE YEAR(NgayDat) = @Nam
-          AND TrangThai = N'Đã hoàn thành'
+          AND TrangThai IN (N'Đã hoàn thành', N'Đã thanh toán bằng MoMo', N'Đã thanh toán MoMo', N'Đã thanh toán MoMo (mô phỏng)')
     GROUP BY MONTH(NgayDat)
     ORDER BY Thang
 END
