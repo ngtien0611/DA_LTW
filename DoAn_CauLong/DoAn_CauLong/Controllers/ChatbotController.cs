@@ -64,7 +64,7 @@ namespace DoAn_CauLong.Controllers
                 }
 
                 // --- BƯỚC 2: LỌC DỮ LIỆU SẢN PHẨM ---
-                var query = db.SanPhams.AsEnumerable();
+                var query = db.SanPhams.Where(p => !p.DaAn).AsEnumerable();
 
                 if (maxPrice.HasValue)
                     query = query.Where(p => p.GiaGoc.HasValue && p.GiaGoc.Value <= maxPrice.Value);

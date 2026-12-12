@@ -14,12 +14,52 @@ namespace DoAn_CauLong.Controllers
 
         // GET: /QuanLyDonHang/Index
         
-        public ActionResult Index()
+        public ActionResult Index(string trangThai, DateTime? tuNgay, DateTime? denNgay, int? ngay, int? thang, int? nam)
         {
-            var orders = data.DonHangs
-                             .Include(d => d.KhachHang) 
-                             .OrderByDescending(d => d.NgayDat)
-                             .ToList();
+            var query = data.DonHangs.Include(d => d.KhachHang).AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(trangThai))
+                query = query.Where(d => d.TrangThai == trangThai);
+
+            bool khoangNgayHopLe = !tuNgay.HasValue || !denNgay.HasValue || tuNgay.Value.Date <= denNgay.Value.Date;
+            if (!khoangNgayHopLe)
+                ViewBag.FilterError = "Ngày bắt đầu không thể sau ngày kết thúc.";
+            else
+            {
+                if (tuNgay.HasValue)
+                {
+                    var start = tuNgay.Value.Date;
+                    query = query.Where(d => d.NgayDat >= start);
+                }
+                if (denNgay.HasValue)
+                {
+                    var endExclusive = denNgay.Value.Date.AddDays(1);
+                    query = query.Where(d => d.NgayDat < endExclusive);
+                }
+            }
+
+            if (ngay >= 1 && ngay <= 31)
+                query = query.Where(d => d.NgayDat.HasValue && d.NgayDat.Value.Day == ngay.Value);
+            if (thang >= 1 && thang <= 12)
+                query = query.Where(d => d.NgayDat.HasValue && d.NgayDat.Value.Month == thang.Value);
+            if (nam >= 1900 && nam <= 2100)
+                query = query.Where(d => d.NgayDat.HasValue && d.NgayDat.Value.Year == nam.Value);
+
+            ViewBag.TrangThaiList = new SelectList(
+                data.DonHangs.Select(d => d.TrangThai).Distinct().OrderBy(s => s).ToList(),
+                trangThai);
+            ViewBag.NgayList = new SelectList(
+                Enumerable.Range(1, 31).Select(x => new { Value = x, Text = x.ToString("00") }),
+                "Value", "Text", ngay);
+            ViewBag.ThangList = new SelectList(
+                Enumerable.Range(1, 12).Select(x => new { Value = x, Text = "Tháng " + x }),
+                "Value", "Text", thang);
+            ViewBag.TrangThai = trangThai;
+            ViewBag.TuNgay = tuNgay.HasValue ? tuNgay.Value.ToString("yyyy-MM-dd") : string.Empty;
+            ViewBag.DenNgay = denNgay.HasValue ? denNgay.Value.ToString("yyyy-MM-dd") : string.Empty;
+            ViewBag.Nam = nam;
+
+            var orders = query.OrderByDescending(d => d.NgayDat).ToList();
             return View(orders);
         }
 
@@ -60,7 +100,7 @@ namespace DoAn_CauLong.Controllers
             string trangThaiCu = order.TrangThai;
 
            
-            // CASE 1: XÁC NHẬN ĐƠN (Chờ xác nhận -> Đang xử lý)
+            // CASE 1: XÁC NHẬN ĐƠN (tồn kho đã được giữ khi checkout)
            
             if (trangThaiCu == "Chờ xác nhận" && trangThaiMoi == "Đang xử lý")
             {
@@ -68,37 +108,12 @@ namespace DoAn_CauLong.Controllers
                 {
                     try
                     {
-                        // BƯỚC 1: KIỂM TRA TỒN KHO (Check all items first)
-                        foreach (var item in order.ChiTietDonHangs)
-                        {
-                            var ctsp = data.ChiTietSanPhams.Find(item.MaChiTietSanPham);
-                            if (ctsp == null || (ctsp.SoLuongTon ?? 0) < (item.SoLuong ?? 0))
-                            {
-                                // Nếu thiếu hàng, báo lỗi và dừng lại
-                                TempData["Error"] = $"KHÔNG THỂ XÁC NHẬN: Không đủ tồn kho cho sản phẩm (ID: {item.MaChiTietSanPham}).";
-                                transaction.Rollback();
-                                return RedirectToAction("Details", new { id = id });
-                            }
-                        }
-
-                        // BƯỚC 2: TRỪ TỒN KHO (Sau khi đã kiểm tra tất cả)
-                        foreach (var item in order.ChiTietDonHangs)
-                        {
-                            var ctsp = data.ChiTietSanPhams.Find(item.MaChiTietSanPham);
-                            if (ctsp != null)
-                            {
-                                ctsp.SoLuongTon = Math.Max(0, (ctsp.SoLuongTon ?? 0) - (item.SoLuong ?? 0));
-                                data.Entry(ctsp).State = EntityState.Modified;
-                            }
-                        }
-
-                        // BƯỚC 3: Cập nhật trạng thái đơn
                         order.TrangThai = trangThaiMoi;
                         data.Entry(order).State = EntityState.Modified;
 
                         data.SaveChanges();
                         transaction.Commit();
-                        TempData["Success"] = "Đã xác nhận đơn hàng và cập nhật tồn kho.";
+                        TempData["Success"] = "Đã xác nhận đơn hàng.";
                     }
                     catch (Exception ex)
                     {
@@ -110,20 +125,28 @@ namespace DoAn_CauLong.Controllers
            
             // CASE 2: ADMIN HỦY ĐƠN (Hủy đơn đã được xử lý)
           
-            else if ((trangThaiCu == "Đang xử lý" || trangThaiCu == "Đang giao hàng") && trangThaiMoi == "Đã hủy")
+            else if ((trangThaiCu == "Chờ xác nhận" || trangThaiCu == "Yêu cầu hủy"
+                || trangThaiCu == "Đang xử lý" || trangThaiCu == "Đang giao hàng")
+                && trangThaiMoi == "Đã hủy")
             {
                 using (var transaction = data.Database.BeginTransaction())
                 {
                     try
                     {
-                        // Hoàn trả tồn kho
-                        foreach (var item in order.ChiTietDonHangs)
+                        // COD/QR được trừ kho khi checkout; MoMo thật chưa trừ kho tại bước khởi tạo.
+                        bool laDonMoMoThat = (order.GhiChu ?? string.Empty).IndexOf("(Thanh toán qua MoMo)", StringComparison.OrdinalIgnoreCase) >= 0;
+                        bool laDonMoMoMoPhongChuaThanhToan = trangThaiCu == "Chờ xác nhận"
+                            && (order.GhiChu ?? string.Empty).IndexOf("(Thanh toán MoMo mô phỏng)", StringComparison.OrdinalIgnoreCase) >= 0;
+                        if (!laDonMoMoThat && !laDonMoMoMoPhongChuaThanhToan)
                         {
-                            var ctsp = data.ChiTietSanPhams.Find(item.MaChiTietSanPham);
-                            if (ctsp != null)
+                            foreach (var item in order.ChiTietDonHangs)
                             {
-                                ctsp.SoLuongTon = (ctsp.SoLuongTon ?? 0) + (item.SoLuong ?? 0);
-                                data.Entry(ctsp).State = EntityState.Modified;
+                                var ctsp = data.ChiTietSanPhams.Find(item.MaChiTietSanPham);
+                                if (ctsp != null)
+                                {
+                                    ctsp.SoLuongTon = (ctsp.SoLuongTon ?? 0) + (item.SoLuong ?? 0);
+                                    data.Entry(ctsp).State = EntityState.Modified;
+                                }
                             }
                         }
 

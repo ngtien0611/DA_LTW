@@ -98,12 +98,20 @@
 <hr />
 
 <h4>Các Biến Thể Chi Tiết (Giá Bán và Tồn Kho)</h4>
+@if (TempData["ThongBaoBienThe"] != null)
+{
+    <div class="alert alert-info">@TempData["ThongBaoBienThe"]</div>
+}
+<p>
+    @Html.ActionLink("Thêm biến thể", "CreateChiTiet", new { maSanPham = Model.MaSanPham }, new { @class = "btn btn-success" })
+</p>
 
 @if (Model.ChiTietSanPhams != null && Model.ChiTietSanPhams.Any())
 {
     <table class="table table-striped table-bordered">
         <tr class="success">
             <th>SKU</th>
+            <th>Ảnh</th>
             <th>Màu Sắc</th>
             <th>Size</th>
             <th>Giá Bán</th>
@@ -118,6 +126,12 @@
                     @Html.DisplayFor(modelItem => item.SKU)
                 </td>
                 <td>
+                    @if (!string.IsNullOrWhiteSpace(item.HinhAnh ?? Model.HinhAnhDaiDien))
+                    {
+                        <img src="@Url.Content("~/Content/Images/" + (item.HinhAnh ?? Model.HinhAnhDaiDien))" alt="Ảnh biến thể" style="max-width:70px; max-height:70px;" />
+                    }
+                </td>
+                <td>
                     @* Kiểm tra null cho các thuộc tính liên kết *@
                     @(item.MauSac != null ? item.MauSac.TenMau : "N/A")
                 </td>
@@ -125,15 +139,17 @@
                     @(item.Size != null ? item.Size.TenSize : "N/A")
                 </td>
                 <td>
-                    @(Model.GiaGoc?.ToString("N0")) VNĐ
+                    @(item.GiaBan?.ToString("N0") ?? Model.GiaGoc?.ToString("N0")) VNĐ
                 </td>
                 <td>
                     @Html.DisplayFor(modelItem => item.SoLuongTon)
                 </td>
                 <td>
-                    @* Thêm link để Sửa/Xóa từng Chi Tiết *@
                     @Html.ActionLink("Sửa", "EditChiTiet", "QuanLySanPham", new { id = item.MaChiTiet }, null) |
-                    @Html.ActionLink("Xóa", "DeleteChiTiet", "QuanLySanPham", new { id = item.MaChiTiet }, null)
+                    <form action="@Url.Action("DeleteChiTiet", "QuanLySanPham", new { id = item.MaChiTiet })" method="post" style="display:inline;" onsubmit="return confirm('Xóa biến thể này?');">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-link p-0">Xóa</button>
+                    </form>
                 </td>
             </tr>
         }

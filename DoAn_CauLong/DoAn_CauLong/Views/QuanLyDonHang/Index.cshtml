@@ -7,6 +7,60 @@
     <h2>@ViewBag.Title</h2>
     <hr />
 
+    <div class="panel panel-default">
+        <div class="panel-heading"><strong>Lọc đơn hàng</strong></div>
+        <div class="panel-body">
+            <style>
+                .order-filter-field { margin-bottom: 15px; }
+                .order-filter-field label { display: block; margin-bottom: 5px; font-weight: 600; }
+                .order-filter-actions { text-align: right; }
+            </style>
+            @using (Html.BeginForm("Index", "QuanLyDonHang", FormMethod.Get))
+            {
+                <div class="row">
+                    <div class="col-sm-4 order-filter-field">
+                        <label for="trangThai">Trạng thái</label>
+                        @Html.DropDownList("trangThai", ViewBag.TrangThaiList as SelectList, "Tất cả trạng thái", new { @class = "form-control" })
+                    </div>
+                    <div class="col-sm-4 order-filter-field">
+                        <label for="tuNgay">Từ ngày</label>
+                        <input type="date" id="tuNgay" name="tuNgay" value="@ViewBag.TuNgay" class="form-control" />
+                    </div>
+                    <div class="col-sm-4 order-filter-field">
+                        <label for="denNgay">Đến ngày</label>
+                        <input type="date" id="denNgay" name="denNgay" value="@ViewBag.DenNgay" class="form-control" />
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-sm-4 order-filter-field">
+                        <label for="ngay">Ngày</label>
+                        @Html.DropDownList("ngay", ViewBag.NgayList as SelectList, "Tất cả", new { @class = "form-control" })
+                    </div>
+                    <div class="col-sm-4 order-filter-field">
+                        <label for="thang">Tháng</label>
+                        @Html.DropDownList("thang", ViewBag.ThangList as SelectList, "Tất cả", new { @class = "form-control" })
+                    </div>
+                    <div class="col-sm-4 order-filter-field">
+                        <label for="nam">Năm</label>
+                        <input type="number" id="nam" name="nam" min="1900" max="2100" value="@ViewBag.Nam" class="form-control" placeholder="Tất cả" />
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-sm-12 order-filter-actions">
+                        <button type="submit" class="btn btn-primary">Lọc đơn hàng</button>
+                        @Html.ActionLink("Đặt lại", "Index", null, new { @class = "btn btn-default" })
+                    </div>
+                </div>
+            }
+            @if (ViewBag.FilterError != null)
+            {
+                <div class="text-danger">@ViewBag.FilterError</div>
+            }
+        </div>
+    </div>
+
+    <p>Hiển thị @Model.Count() đơn hàng</p>
+
     <table class="table table-bordered table-striped">
         <thead>
             <tr>
@@ -51,4 +105,8 @@
             }
         </tbody>
     </table>
+    @if (!Model.Any())
+    {
+        <div class="alert alert-info">Không tìm thấy đơn hàng phù hợp với điều kiện lọc.</div>
+    }
 </div>

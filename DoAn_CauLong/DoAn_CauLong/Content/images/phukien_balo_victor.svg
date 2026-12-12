@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+ <defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#f8fbf9"/><stop offset="1" stop-color="#e7efea"/></linearGradient><linearGradient id="pack" x2="1" y2="1"><stop stop-color="#252e37"/><stop offset="1" stop-color="#101820"/></linearGradient><filter id="s"><feDropShadow dx="0" dy="16" stdDeviation="14" flood-color="#23313a" flood-opacity=".2"/></filter></defs>
+ <rect width="600" height="600" rx="28" fill="url(#bg)"/><ellipse cx="300" cy="500" rx="155" ry="23" fill="#cbd8ce"/>
+ <g filter="url(#s)"><path d="M208 190q0-83 92-83t92 83l40 259q5 28-25 28H193q-30 0-25-28z" fill="url(#pack)"/><path d="M242 157q15-30 58-30t58 30" fill="none" stroke="#65727d" stroke-width="9"/><path d="M189 340q111-46 222 0v96H189z" fill="#24313a" stroke="#52616b" stroke-width="4"/><path d="M300 247l43 41-43 41-43-41z" fill="#4db7f2"/><path d="M265 288h70" stroke="#bcecff" stroke-width="6"/><path d="M190 360h220" stroke="#44525c" stroke-width="4"/><text x="300" y="399" fill="#edf8ff" font-family="Arial,sans-serif" font-size="20" font-weight="700" text-anchor="middle">TEAM</text></g>
+</svg>

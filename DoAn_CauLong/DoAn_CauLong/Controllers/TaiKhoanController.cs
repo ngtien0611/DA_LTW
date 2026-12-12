@@ -27,7 +27,10 @@ namespace DoAn_CauLong.Controllers
         {
             if (ModelState.IsValid)
             {
-                var user = data.TaiKhoans.FirstOrDefault(t => t.TenDangNhap == TenDangNhap && t.MatKhau == MatKhau);
+                // Chi tai khoan chua bi khoa moi duoc dang nhap.
+                var user = data.TaiKhoans.SqlQuery(
+                    "SELECT MaTaiKhoan, TenDangNhap, MatKhau, Email, MaQuyen, NgayTao FROM dbo.TaiKhoan WHERE TenDangNhap = @p0 AND MatKhau = @p1 AND ISNULL(TrangThai, 0) = 0",
+                    TenDangNhap, MatKhau).FirstOrDefault();
 
                 if (user != null)
                 {
@@ -53,7 +56,7 @@ namespace DoAn_CauLong.Controllers
                     {
                         // Đếm tổng số lượng sản phẩm trong giỏ của khách hàng
                         cartCount = data.GioHangs
-                .Where(g => g.MaKhachHang == khachHang.MaKhachHang)
+                .Where(g => g.MaKhachHang == khachHang.MaKhachHang && !g.ChiTietSanPham.SanPham.DaAn)
                 .Sum(g => (int?)g.SoLuong) ?? 0;
                     }
                     Session["GioHangCount"] = cartCount;
@@ -71,7 +74,7 @@ namespace DoAn_CauLong.Controllers
                 }
                 else
                 {
-                    ModelState.AddModelError("", "Tên đăng nhập hoặc mật khẩu không đúng.");
+                    ModelState.AddModelError("", "Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa.");
                 }
             }
 

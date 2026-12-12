@@ -120,6 +120,58 @@
             </div>
         </div>
 
+        <hr />
+        <h4>Biến thể đầu tiên (giá bán và tồn kho)</h4>
+        <p class="text-muted">Sản phẩm cần ít nhất một biến thể để khách có thể chọn mua. Có thể thêm các màu/size khác sau khi tạo.</p>
+
+        <div class="form-group">
+            <label class="control-label col-md-2" for="GiaBan">Giá bán</label>
+            <div class="col-md-10">
+                @Html.TextBox("GiaBan", null, new { @class = "form-control", type = "number", min = "0", step = "1", placeholder = "Để trống sẽ dùng giá gốc" })
+                @Html.ValidationMessage("GiaBan", new { @class = "text-danger" })
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="control-label col-md-2" for="SoLuongTon">Số lượng tồn</label>
+            <div class="col-md-10">
+                @Html.TextBox("SoLuongTon", 0, new { @class = "form-control", type = "number", min = "0" })
+                @Html.ValidationMessage("SoLuongTon", new { @class = "text-danger" })
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="control-label col-md-2" for="SKU">SKU</label>
+            <div class="col-md-10">
+                @Html.TextBox("SKU", null, new { @class = "form-control", maxlength = "50", placeholder = "Để trống để tự tạo mã" })
+                @Html.ValidationMessage("SKU", new { @class = "text-danger" })
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="control-label col-md-2" for="MaMau">Màu biến thể</label>
+            <div class="col-md-10">
+                @Html.DropDownList("MaMau", ViewBag.MaMau as SelectList, "-- Không chọn màu --", new { @class = "form-control" })
+                @Html.ValidationMessage("MaMau", new { @class = "text-danger" })
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="control-label col-md-2" for="MaSize">Size biến thể</label>
+            <div class="col-md-10">
+                @Html.DropDownList("MaSize", ViewBag.MaSize as SelectList, "-- Không chọn size --", new { @class = "form-control" })
+                @Html.ValidationMessage("MaSize", new { @class = "text-danger" })
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="control-label col-md-2" for="HinhAnhBienTheUpload">Ảnh riêng biến thể (tùy chọn)</label>
+            <div class="col-md-10">
+                <input type="file" name="HinhAnhBienTheUpload" id="HinhAnhBienTheUpload" class="form-control-file" />
+                <span class="text-muted">Nếu bỏ trống, biến thể dùng ảnh đại diện sản phẩm.</span>
+            </div>
+        </div>
+
         <div class="form-group">
             <div class="col-md-offset-2 col-md-10">
                 <input type="submit" value="Tạo Mới" class="btn btn-primary" />

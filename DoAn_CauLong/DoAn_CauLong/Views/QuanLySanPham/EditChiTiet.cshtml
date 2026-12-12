@@ -1,0 +1,70 @@
+@model DoAn_CauLong.Models.ChiTietSanPham
+
+@{
+    ViewBag.Title = "Sửa biến thể sản phẩm";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<h2>Sửa biến thể sản phẩm</h2>
+<h4>@ViewBag.TenSanPham</h4>
+<hr />
+
+@using (Html.BeginForm("EditChiTiet", "QuanLySanPham", FormMethod.Post, new { enctype = "multipart/form-data" }))
+{
+    @Html.AntiForgeryToken()
+    @Html.HiddenFor(model => model.MaChiTiet)
+    @Html.ValidationSummary(true, "", new { @class = "text-danger" })
+
+    <div class="form-group">
+        @Html.LabelFor(model => model.GiaBan, "Giá bán")
+        @Html.TextBoxFor(model => model.GiaBan, new { @class = "form-control", type = "number", min = "0", step = "1" })
+        @Html.ValidationMessageFor(model => model.GiaBan, "", new { @class = "text-danger" })
+    </div>
+
+    <div class="form-group">
+        @Html.LabelFor(model => model.SoLuongTon, "Số lượng tồn")
+        @Html.TextBoxFor(model => model.SoLuongTon, new { @class = "form-control", type = "number", min = "0" })
+        @Html.ValidationMessageFor(model => model.SoLuongTon, "", new { @class = "text-danger" })
+    </div>
+
+    <div class="form-group">
+        @Html.LabelFor(model => model.SKU, "SKU")
+        @Html.TextBoxFor(model => model.SKU, new { @class = "form-control", maxlength = "50" })
+        @Html.ValidationMessageFor(model => model.SKU, "", new { @class = "text-danger" })
+    </div>
+
+    <div class="form-group">
+        @Html.LabelFor(model => model.MaMau, "Màu sắc")
+        @Html.DropDownListFor(model => model.MaMau, ViewBag.MaMau as SelectList, "-- Không chọn màu --", new { @class = "form-control" })
+        @Html.ValidationMessageFor(model => model.MaMau, "", new { @class = "text-danger" })
+    </div>
+
+    <div class="form-group">
+        @Html.LabelFor(model => model.MaSize, "Size")
+        @Html.DropDownListFor(model => model.MaSize, ViewBag.MaSize as SelectList, "-- Không chọn size --", new { @class = "form-control" })
+        @Html.ValidationMessageFor(model => model.MaSize, "", new { @class = "text-danger" })
+    </div>
+
+    <div class="form-group">
+        <label>Ảnh hiện tại</label><br />
+        @if (!string.IsNullOrWhiteSpace(Model.HinhAnh))
+        {
+            <img src="@Url.Content("~/Content/Images/" + Model.HinhAnh)" alt="Ảnh biến thể" style="max-width:150px; max-height:150px;" />
+        }
+        else
+        {
+            <span>Dùng ảnh đại diện sản phẩm</span>
+        }
+    </div>
+
+    <div class="form-group">
+        <label for="HinhAnhUpload">Thay ảnh biến thể (tùy chọn)</label>
+        <input type="file" name="HinhAnhUpload" id="HinhAnhUpload" class="form-control-file" />
+    </div>
+
+    <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+}
+
+<p class="mt-3">
+    @Html.ActionLink("Quay lại chi tiết sản phẩm", "Details", new { id = Model.MaSanPham })
+</p>

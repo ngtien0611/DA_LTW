@@ -7,6 +7,9 @@
 
     // 1. Lấy thông tin cơ bản
     var defaultVariant = Model.Variants.FirstOrDefault();
+    bool showVariantPicker = Model.Variants != null
+        && Model.Variants.Count > 1
+        && Model.Variants.All(v => !v.MaMau.HasValue && !v.MaSize.HasValue);
 
     // Giá gốc để tính toán (Ưu tiên giá biến thể đầu tiên, nếu không thì lấy giá gốc SP)
     decimal originalPrice = defaultVariant?.GiaBan ?? Model.SanPham.GiaGoc ?? 0m;
@@ -62,6 +65,59 @@
 
         finalPrice = Math.Max(0, originalPrice - discountAmount);
     }
+
+    var relatedByCategory = Model.RelatedByCategory ?? new System.Collections.Generic.List<SanPham>();
+    bool showRelatedByCategory = relatedByCategory.Any();
+}
+
+@helper RelatedProductCard(DoAn_CauLong.Models.SanPham product)
+{
+    decimal original = product.GiaGoc ?? 0m;
+    decimal sale = original;
+    bool promoActive = false;
+    var promotion = product.KhuyenMai;
+    if (promotion != null)
+    {
+        DateTime now = DateTime.Now;
+        DateTime? start = promotion.NgayBatDau;
+        DateTime? end = promotion.NgayKetThuc;
+        if (end.HasValue && end.Value.TimeOfDay == TimeSpan.Zero) { end = end.Value.Date.AddDays(1).AddTicks(-1); }
+        if ((start == null || start <= now) && (end == null || end >= now))
+        {
+            promoActive = true;
+            decimal discount = original * ((promotion.PhanTramGiam ?? 0m) / 100m);
+            decimal cap = promotion.GiamToiDa ?? 0m;
+            if (cap > 0 && discount > cap)
+            {
+                discount = cap;
+            }
+            sale = Math.Max(0, original - discount);
+        }
+    }
+    <article class="related-product-card">
+        <a class="related-product-image" href="@Url.Action("ChiTietSanPham", "Home", new { id = product.MaSanPham })">
+            @if (promoActive) { <span class="related-product-promo">Khuyến mãi</span> }
+            <img src="@Url.Content("~/Content/images/" + (string.IsNullOrWhiteSpace(product.HinhAnhDaiDien) ? "default-product.jpg" : product.HinhAnhDaiDien))"
+                 alt="@product.TenSanPham" loading="lazy"
+                 onerror="this.src='@Url.Content("~/Content/images/default-product.jpg")'" />
+        </a>
+        <div class="related-product-body">
+            <a class="related-product-name" href="@Url.Action("ChiTietSanPham", "Home", new { id = product.MaSanPham })" title="@product.TenSanPham">@product.TenSanPham</a>
+            <span class="related-product-brand">@(product.Hang?.TenHang ?? "Cầu lông")</span>
+            @if (product.GiaGoc.HasValue)
+            {
+                <div class="related-product-price">
+                    <strong>@sale.ToString("N0")đ</strong>
+                    @if (promoActive) { <del>@original.ToString("N0")đ</del> }
+                </div>
+            }
+            else
+            {
+                <div class="related-product-price"><strong>Liên hệ</strong></div>
+            }
+            <a class="related-product-link" href="@Url.Action("ChiTietSanPham", "Home", new { id = product.MaSanPham })">Xem sản phẩm</a>
+        </div>
+    </article>
 }
 
 <style>
@@ -180,6 +236,7 @@
             border-radius: 4px;
             cursor: pointer;
             background-color: #fff;
+            font-weight: 400;
             transition: all 0.2s;
         }
 
@@ -190,7 +247,6 @@
             .option-group button.selected {
                 border-color: #f36f21;
                 background-color: #fff4ed;
-                font-weight: 600;
                 color: #f36f21;
             }
 
@@ -247,6 +303,14 @@
         border: 1px solid #eee;
     }
 
+    .product-description { margin-top: 24px; padding: 18px; border: 1px solid #e5ebe6; border-radius: 8px; background: #fff; }
+    .product-description h3 { margin: 0 0 14px; color: #2e8b57; font-size: 20px; font-weight: 700; }
+    .product-info-table { width: 100%; margin: 0 0 14px; border-collapse: collapse; border: 1px solid #e5ebe6; color: #405047; }
+    .product-info-table th, .product-info-table td { padding: 11px 13px; border-bottom: 1px solid #e5ebe6; text-align: left; }
+    .product-info-table tr:last-child th, .product-info-table tr:last-child td { border-bottom: 0; }
+    .product-info-table th { width: 36%; background: #f7faf8; color: #263b2d; font-weight: 600; }
+    .product-description p { margin: 0; color: #405047; line-height: 1.7; white-space: pre-line; }
+
         .racket-specs-table th, .racket-specs-table td {
             padding: 12px;
             border: none;
@@ -279,32 +343,57 @@
             color: #fff;
         }
 
-    .review-list {
-        margin-top: 20px;
-    }
-
-    .review-box {
-        border: 1px solid #f0f0f0;
-        border-radius: 4px;
-        padding: 15px;
-        margin-bottom: 10px;
-        background-color: #fcfcfc;
-    }
-
-        .review-box strong {
-            display: block;
-            margin-bottom: 5px;
-            font-size: 15px;
-        }
-
-        .review-box p {
-            margin: 5px 0;
-        }
-
-        .review-box small {
-            color: #999;
-            font-size: 12px;
-        }
+    .customer-reviews { max-width: 1200px; margin: 24px auto 36px; padding: 24px; background: #fff; border-radius: 10px; }
+    .customer-reviews h2 { margin: 0 0 18px; color: #24372b; font-size: 24px; font-weight: 700; }
+    .review-summary, .review-feed { padding: 20px; border-radius: 10px; background: #f7faf8; }
+    .review-summary { display: grid; grid-template-columns: 150px minmax(240px, 1fr); gap: 24px; align-items: center; margin-bottom: 16px; }
+    .review-average { text-align: center; }
+    .review-average strong { display: block; color: #24372b; font-size: 44px; line-height: 1.1; }
+    .review-stars { color: #f4b400; letter-spacing: 2px; }
+    .review-average .review-stars { font-size: 22px; }
+    .review-muted { color: #718078; font-size: 14px; }
+    .review-distribution { display: grid; gap: 6px; }
+    .review-distribution-row { display: grid; grid-template-columns: 32px minmax(80px, 1fr) 84px; gap: 10px; align-items: center; color: #526157; font-size: 13px; }
+    .review-bar { height: 8px; overflow: hidden; border-radius: 8px; background: #e1e8e3; }
+    .review-bar span { display: block; height: 100%; border-radius: inherit; background: #3cb371; }
+    .review-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .review-filter strong { margin-right: 8px; color: #24372b; }
+    .review-filter button { padding: 7px 14px; border: 1px solid #dce5df; border-radius: 20px; background: #fff; color: #35483b; cursor: pointer; }
+    .review-filter button:hover, .review-filter button.is-active { border-color: #3cb371; color: #2e8b57; background: #f0faf4; }
+    .review-box { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 14px; padding: 18px 0; border-bottom: 1px solid #e1e8e3; }
+    .review-box:last-child { border-bottom: 0; }
+    .review-customer { display: flex; align-items: center; gap: 10px; color: #263b2d; font-weight: 700; }
+    .review-avatar { display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center; border-radius: 50%; background: #e3f2e9; color: #2e8b57; font-size: 17px; }
+    .review-content .review-stars { font-size: 16px; }
+    .review-content p { margin: 7px 0; color: #405047; white-space: pre-line; }
+    .review-content small { color: #849088; font-size: 13px; }
+    .review-empty { margin: 8px 0 0; color: #718078; }
+    @@media (max-width: 600px) { .customer-reviews { padding: 16px; } .review-summary { grid-template-columns: 1fr; gap: 14px; } .review-box { grid-template-columns: 1fr; gap: 8px; } }
+    .related-recommendations { max-width: 1200px; margin: 24px auto 36px; padding: 24px; background: #fff; border-radius: 10px; }
+    .related-recommendations h2 { margin: 0 0 16px; color: #24372b; font-size: 24px; font-weight: 700; }
+    .related-tabs { display: flex; gap: 8px; border-bottom: 1px solid #e3ebe5; margin-bottom: 18px; }
+    .related-tab { min-height: 44px; padding: 10px 16px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: #526157; font-weight: 600; cursor: pointer; }
+    .related-tab:hover, .related-tab.is-active { color: #2e8b57; border-bottom-color: #3cb371; }
+    .related-products-panel { display: none; }
+    .related-products-panel.is-active { display: block; }
+    .related-tab:focus-visible, .related-product-link:focus-visible, .related-product-name:focus-visible { outline: 3px solid rgba(60,179,113,.35); outline-offset: 2px; }
+    .related-products-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    .related-product-card { min-width: 0; overflow: hidden; border: 1px solid #e5ebe6; border-radius: 10px; background: #fff; transition: box-shadow .18s ease, transform .18s ease; }
+    .related-product-card:hover { transform: translateY(-3px); box-shadow: 0 8px 22px rgba(31,85,49,.12); }
+    .related-product-image { position: relative; display: block; height: 190px; padding: 12px; background: #f8faf8; }
+    .related-product-image img { width: 100%; height: 100%; object-fit: contain; }
+    .related-product-promo { position: absolute; z-index: 1; top: 10px; left: 10px; padding: 4px 8px; border-radius: 4px; background: #e74b3c; color: #fff; font-size: 12px; font-weight: 700; }
+    .related-product-body { display: flex; flex-direction: column; gap: 7px; padding: 12px; }
+    .related-product-name { display: -webkit-box; min-height: 40px; overflow: hidden; color: #263b2d; font-weight: 600; line-height: 1.4; text-decoration: none; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .related-product-name:hover { color: #2e8b57; text-decoration: none; }
+    .related-product-brand { color: #728077; font-size: 13px; }
+    .related-product-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; min-height: 25px; }
+    .related-product-price strong { color: #f36f21; font-size: 18px; }
+    .related-product-price del { color: #929b95; font-size: 12px; }
+    .related-product-link { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; margin-top: 3px; border: 1px solid #3cb371; border-radius: 6px; color: #2e8b57; font-weight: 600; text-decoration: none; }
+    .related-product-link:hover { background: #3cb371; color: #fff; text-decoration: none; }
+    @@media (max-width: 767px) { .related-products-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .related-recommendations { padding: 18px; } }
+    @@media (max-width: 420px) { .related-product-image { height: 150px; } .related-product-body { padding: 9px; } .related-product-price strong { font-size: 16px; } }
     /* Thêm CSS cho nút disabled */
     .btn-action:disabled {
         opacity: 0.6;
@@ -432,30 +521,182 @@
                 </tbody>
             </table>
         }
+
+        <section class="product-description" aria-labelledby="productDescriptionTitle">
+            <h3 id="productDescriptionTitle">Thông tin sản phẩm</h3>
+            @{
+                var productSku = Model.Variants == null ? null : Model.Variants.Where(v => !String.IsNullOrWhiteSpace(v.SKU)).Select(v => v.SKU).FirstOrDefault();
+            }
+            <table class="product-info-table">
+                <tbody>
+                    <tr><th>Thương hiệu</th><td>@(Model.SanPham.Hang?.TenHang ?? "Đang cập nhật")</td></tr>
+                    <tr><th>Danh mục</th><td>@(Model.SanPham.LoaiSanPham?.TenLoai ?? "Đang cập nhật")</td></tr>
+                    @if (productSku == "VNB030135" || productSku == "VNB030136")
+                    {
+                        <tr><th>Chất liệu</th><td>Polyurethane (PU)</td></tr>
+                        <tr><th>Kích thước</th><td>2,7 cm × 110 cm</td></tr>
+                        <tr><th>Độ dày</th><td>@(productSku == "VNB030135" ? "0,6 mm" : "0,7 mm")</td></tr>
+                    }
+                    @if (productSku == "VNB030648")
+                    {
+                        <tr><th>Màu sắc</th><td>Bright White</td></tr>
+                        <tr><th>Chất liệu</th><td>Polyester + PU Leather</td></tr>
+                        <tr><th>Kích thước</th><td>32 × 20 × 48 cm</td></tr>
+                        <tr><th>Ngăn chứa</th><td>Ngăn vợt, ngăn giày, ngăn phụ kiện chống nhiệt</td></tr>
+                    }
+                    @if (productSku == "VNB030740")
+                    {
+                        <tr><th>Chất liệu chính</th><td>70% polyurethane, 30% polyester</td></tr>
+                        <tr><th>Lớp lót và mảng phụ</th><td>100% polyester</td></tr>
+                        <tr><th>Thiết kế</th><td>Unisex, có ngăn giày riêng</td></tr>
+                        <tr><th>Xuất xứ</th><td>Trung Quốc</td></tr>
+                    }
+                    @if (productSku == "VNB031029")
+                    {
+                        <tr><th>Màu sắc</th><td>Dark Blue</td></tr>
+                        <tr><th>Chất liệu</th><td>PU + Polyester</td></tr>
+                        <tr><th>Kích thước</th><td>31,5 × 21 × 48 cm</td></tr>
+                        <tr><th>Dung tích</th><td>29 lít</td></tr>
+                        <tr><th>Tiện ích</th><td>Ngăn giày, ống cầu, túi đựng bình nước, túi giặt, dây ngực, khóa YKK</td></tr>
+                        <tr><th>Xuất xứ</th><td>Trung Quốc</td></tr>
+                    }
+                    @if (productSku == "VNB030073")
+                    {
+                        <tr><th>Màu sắc</th><td>Đen</td></tr>
+                        <tr><th>Chất liệu</th><td>Vải OK + xốp cao su Neoprene co giãn 4 chiều</td></tr>
+                        <tr><th>Kích thước</th><td>Oversize</td></tr>
+                        <tr><th>Đặc điểm</th><td>Dây đai Velcro bản rộng, điều chỉnh độ ôm và hỗ trợ cố định cổ tay</td></tr>
+                    }
+                    @if (productSku == "VNB028892")
+                    {
+                        <tr><th>Chất liệu</th><td>Cloth, Leica</td></tr>
+                        <tr><th>Kiểu thiết kế</th><td>Băng quấn cổ tay xỏ ngón</td></tr>
+                        <tr><th>Kích thước</th><td>Freesize</td></tr>
+                        <tr><th>Đặc điểm</th><td>Bản quấn rộng, khóa dán, bề mặt đục lỗ thoáng khí</td></tr>
+                    }
+                    @if (productSku == "VNB021356")
+                    {
+                        <tr><th>Phiên bản</th><td>CH</td></tr>
+                        <tr><th>Chất liệu</th><td>Cotton thấm hút mồ hôi</td></tr>
+                        <tr><th>Đặc điểm</th><td>Co giãn cao, thoáng khí, áp suất nhẹ</td></tr>
+                    }
+                    @if (!String.IsNullOrEmpty(productSku) && productSku.StartsWith("VNB021614-"))
+                    {
+                        <tr><th>Kích thước</th><td>75 × 26 × 33 cm</td></tr>
+                        <tr><th>Chất liệu</th><td>Polyester</td></tr>
+                        <tr><th>Ngăn chứa</th><td>2 ngăn lớn và ngăn giày riêng</td></tr>
+                        <tr><th>Màu sắc</th><td>Trắng vàng, đen vàng, cam, đen, xanh dương, bạc</td></tr>
+                    }
+                    @if (!String.IsNullOrEmpty(productSku) && productSku.StartsWith("VNB029305-"))
+                    {
+                        <tr><th>Kích thước</th><td>72 × 20 × 30 cm</td></tr>
+                        <tr><th>Chất liệu</th><td>Polyester</td></tr>
+                        <tr><th>Ngăn chứa</th><td>2 ngăn lớn, 1 ngăn nhỏ và ngăn giày</td></tr>
+                        <tr><th>Màu sắc</th><td>Cam đất, xanh đậm, tím, đỏ, xanh ngọc, xám đen</td></tr>
+                    }
+                    @if (!String.IsNullOrEmpty(productSku) && productSku.StartsWith("VNB021689-"))
+                    {
+                        <tr><th>Kích thước</th><td>78 × 32 × 24 cm</td></tr>
+                        <tr><th>Chất liệu</th><td>Da nhân tạo, vải</td></tr>
+                        <tr><th>Ngăn chứa</th><td>Ngăn vợt, ngăn phụ kiện, ngăn giày và túi lưới</td></tr>
+                        <tr><th>Màu sắc</th><td>Blue/White, Green/White, Purple/White</td></tr>
+                    }
+                </tbody>
+            </table>
+            <p>@(String.IsNullOrWhiteSpace(Model.SanPham.MoTa) ? "Thông tin sản phẩm đang được cập nhật." : Model.SanPham.MoTa)</p>
+        </section>
     </div>
 </div>
 
-<div class="product-container" style="display: block; margin-top: 0;">
-    <hr />
-    <div class="review-list">
-        <h3>Phản hồi của khách hàng (@Model.ReviewCount)</h3>
-        @if (Model.Reviews == null || !Model.Reviews.Any())
+@if (showRelatedByCategory)
+{
+    <section class="related-recommendations" aria-labelledby="relatedProductsTitle">
+        <h2 id="relatedProductsTitle">Có thể bạn cũng thích</h2>
+        <div class="related-tabs"><span class="related-tab is-active">Sản phẩm tương tự</span></div>
+        <div class="related-products-panel is-active">
+            <div class="related-products-grid">
+                @foreach (var product in relatedByCategory) { @RelatedProductCard(product) }
+            </div>
+        </div>
+    </section>
+}
+
+@{
+    var customerReviews = Model.Reviews ?? new List<PhanHoi>();
+    var safeAverageRating = Math.Max(0, Math.Min(5, Model.AverageRating));
+}
+<section class="customer-reviews" aria-labelledby="customerReviewsTitle">
+    <h2 id="customerReviewsTitle">Đánh giá sản phẩm (@Model.ReviewCount)</h2>
+    <div class="review-summary">
+        <div class="review-average">
+            <strong>@safeAverageRating.ToString("F1")<span class="review-muted">/5</span></strong>
+            <div class="review-stars">@(new string('★', Math.Max(0, Math.Min(5, (int)Math.Round(safeAverageRating)))))</div>
+            <div class="review-muted">@Model.ReviewCount lượt đánh giá</div>
+        </div>
+        <div class="review-distribution" aria-label="Phân bố số sao">
+            @for (int star = 5; star >= 1; star--)
+            {
+                var count = customerReviews.Count(review => review.DanhGia == star);
+                var percent = Model.ReviewCount > 0 ? count * 100.0 / Model.ReviewCount : 0;
+                <div class="review-distribution-row">
+                    <span>@star ★</span>
+                    <div class="review-bar"><span style="width: @percent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></span></div>
+                    <span>@count đánh giá</span>
+                </div>
+            }
+        </div>
+    </div>
+    <div class="review-feed">
+        <div class="review-filter" aria-label="Lọc đánh giá">
+            <strong>Lọc đánh giá theo</strong>
+            <button type="button" class="is-active" data-review-filter="all">Tất cả</button>
+            @for (int star = 5; star >= 1; star--)
+            {
+                <button type="button" data-review-filter="@star">@star sao</button>
+            }
+        </div>
+        @if (!customerReviews.Any())
         {
-            <p>Chưa có phản hồi nào.</p>
+            <p class="review-empty">Chưa có đánh giá nào.</p>
         }
         else
         {
-            foreach (var ph in Model.Reviews)
+            foreach (var ph in customerReviews)
             {
-                <div class="review-box">
-                    <strong>@(ph.KhachHang?.HoTen ?? "Khách hàng ẩn danh") (@ph.DanhGia sao)</strong>
-                    <p>@ph.NoiDung</p>
-                    <small>@(ph.NgayPhanHoi?.ToString("dd/MM/yyyy HH:mm") ?? "")</small>
-                </div>
+                var reviewerName = ph.KhachHang?.HoTen ?? "Khách hàng ẩn danh";
+                var reviewStars = Math.Max(0, Math.Min(5, ph.DanhGia ?? 0));
+                <article class="review-box" data-review-item data-review-rating="@reviewStars">
+                    <div class="review-customer">
+                        <span class="review-avatar">@(String.IsNullOrWhiteSpace(reviewerName) ? "K" : reviewerName.Substring(0, 1).ToUpper())</span>
+                        <span>@reviewerName</span>
+                    </div>
+                    <div class="review-content">
+                        <div class="review-stars">@(new string('★', reviewStars))<span class="review-muted"> @reviewStars sao</span></div>
+                        <p>@ph.NoiDung</p>
+                        <small>Đánh giá đã đăng @(ph.NgayPhanHoi?.ToString("dd/MM/yyyy HH:mm") ?? "")</small>
+                    </div>
+                </article>
             }
         }
+
+            if (showVariantPicker)
+            {
+                <div class="option-selection">
+                    <h4>Chọn phiên bản:</h4>
+                    <div class="option-group" id="variant-options" data-option="variant">
+                        @for (var i = 0; i < Model.Variants.Count; i++)
+                        {
+                            var variant = Model.Variants[i];
+                            <button type="button" data-variant-id="@variant.MaChiTiet">
+                                @(String.IsNullOrWhiteSpace(variant.SKU) ? "Phiên bản " + (i + 1) : variant.SKU)
+                                · @((variant.GiaBan ?? Model.SanPham.GiaGoc ?? 0m).ToString("N0"))đ
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
     </div>
-</div>
+</section>
 
 <script>
     // ===================================================================
@@ -477,8 +718,10 @@
     })));
 
     // Chọn mặc định option đầu tiên nếu có
-    let selectedColorId = @(Model.AvailableColors != null && Model.AvailableColors.Any() ? Model.AvailableColors.First().MaMau : (int?)null);
-    let selectedSizeId = @(Model.AvailableSizes != null && Model.AvailableSizes.Any() ? Model.AvailableSizes.First().MaSize : (int?)null);
+    let selectedColorId = @(Model.AvailableColors != null && Model.AvailableColors.Any() ? Model.AvailableColors.First().MaMau.ToString() : "null");
+    let selectedSizeId = @(Model.AvailableSizes != null && Model.AvailableSizes.Any() ? Model.AvailableSizes.First().MaSize.ToString() : "null");
+    let selectedVariantId = @(defaultVariant != null ? defaultVariant.MaChiTiet.ToString() : "null");
+    const hasVariantPicker = @(showVariantPicker.ToString().ToLower());
 
     // ===================================================================
     // Object chứa thông tin khuyến mãi để JS xử lý
@@ -498,10 +741,12 @@
 
     function updateProductState() {
         // Tìm biến thể khớp với màu và size đang chọn
-        const variant = allVariants.find(v =>
-            (!selectedColorId || v.MaMau === selectedColorId) &&
-            (!selectedSizeId || v.MaSize === selectedSizeId)
-        );
+        const variant = hasVariantPicker
+            ? allVariants.find(v => v.MaChiTiet === selectedVariantId)
+            : allVariants.find(v =>
+                (!selectedColorId || v.MaMau === selectedColorId) &&
+                (!selectedSizeId || v.MaSize === selectedSizeId)
+            );
 
         const stockElement = document.getElementById('stock-status');
         const hiddenIdInput = document.getElementById('selected-chitiet-id');
@@ -509,20 +754,24 @@
         const mainProductImage = document.getElementById('main-product-image');
         const badgeElement = document.getElementById('discount-badge');
         const btnAddCart = document.getElementById('btn-add-cart');
+        const btnBuyNow = document.querySelector('.btn-buy-now');
         const qtyInput = document.getElementById('quantity-input');
 
         if (variant) {
+            qtyInput.disabled = false;
             // 1. Cập nhật tồn kho
             if (variant.SoLuongTon > 0) {
                 stockElement.textContent = `Còn hàng (${variant.SoLuongTon})`;
                 stockElement.style.color = 'green';
                 btnAddCart.disabled = false;
+                if (btnBuyNow) btnBuyNow.disabled = false;
                 btnAddCart.innerHTML = '<i class="fas fa-shopping-cart"></i> Thêm vào giỏ';
                 qtyInput.max = variant.SoLuongTon; // Giới hạn số lượng nhập
             } else {
                 stockElement.textContent = 'Hết hàng';
                 stockElement.style.color = 'red';
                 btnAddCart.disabled = true;
+                if (btnBuyNow) btnBuyNow.disabled = true;
                 btnAddCart.textContent = 'Hết hàng';
             }
 
@@ -583,9 +832,11 @@
 
         } else {
             // Không tìm thấy biến thể khớp
-            stockElement.textContent = 'Tùy chọn này không khả dụng';
-            stockElement.style.color = 'orange';
+            stockElement.textContent = allVariants.length === 0 ? 'Chưa có biến thể sản phẩm' : 'Tùy chọn này không khả dụng';
+            stockElement.style.color = allVariants.length === 0 ? 'red' : 'orange';
             btnAddCart.disabled = true;
+            if (btnBuyNow) btnBuyNow.disabled = true;
+            qtyInput.disabled = true;
             hiddenIdInput.value = "";
         }
     }
@@ -612,6 +863,9 @@
                 selectedSizeId = parseInt(this.dataset.sizeId);
                 document.getElementById('input-size-id').value = selectedSizeId;
             }
+            else if (optionType === 'variant') {
+                selectedVariantId = parseInt(this.dataset.variantId);
+            }
 
             updateProductState();
         });
@@ -625,7 +879,21 @@
         if (document.querySelector('#weight-options button')) {
             document.querySelector('#weight-options button').classList.add('selected');
         }
+        if (document.querySelector('#variant-options button')) {
+            document.querySelector('#variant-options button').classList.add('selected');
+        }
         updateProductState();
+    });
+
+    document.querySelectorAll('[data-review-filter]').forEach(button => {
+        button.addEventListener('click', function () {
+            const selectedRating = this.dataset.reviewFilter;
+            document.querySelectorAll('[data-review-filter]').forEach(filter => filter.classList.remove('is-active'));
+            this.classList.add('is-active');
+            document.querySelectorAll('[data-review-item]').forEach(review => {
+                review.style.display = selectedRating === 'all' || review.dataset.reviewRating === selectedRating ? '' : 'none';
+            });
+        });
     });
 
 </script>

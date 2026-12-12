@@ -18,5 +18,6 @@ namespace DoAn_CauLong.ViewModels
         public List<Models.Size> AvailableSizes { get; set; }
         //hiển thị phản hồi
         public List<PhanHoi> Reviews { get; set; }
+        public List<SanPham> RelatedByCategory { get; set; }
     }
 }

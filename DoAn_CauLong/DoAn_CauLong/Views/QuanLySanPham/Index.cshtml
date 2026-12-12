@@ -7,6 +7,11 @@
 
 <h2>Quản lý Sản phẩm</h2>
 
+@if (TempData["ThongBaoXoaSanPham"] != null)
+{
+    <div class="alert alert-info">@TempData["ThongBaoXoaSanPham"]</div>
+}
+
 <p>
     @Html.ActionLink("Thêm sản phẩm mới", "Create", null, new { @class = "btn btn-primary" })
 </p>
@@ -33,6 +38,7 @@
         <th>
             @Html.DisplayNameFor(model => model.NgayTao)
         </th>
+        <th>Trạng thái</th>
         <th>Chức năng</th>
     </tr>
 
@@ -63,10 +69,22 @@
                 @* SỬA: Định dạng lại ngày tháng (giả sử NgayTao không null) *@
                 @(item.NgayTao?.ToString("dd/MM/yyyy"))
             </td>
+            <td>@(item.DaAn ? "Đã ẩn" : "Đang hiển thị")</td>
             <td>
                 @Html.ActionLink("Sửa", "Edit", new { id = item.MaSanPham }, new { @class = "btn btn-xs btn-outline-warning" })
                 @Html.ActionLink("Chi tiết", "Details", new { id = item.MaSanPham }, new { @class = "btn btn-xs btn-outline-info" })
-                @Html.ActionLink("Xóa", "Delete", new { id = item.MaSanPham }, new { @class = "btn btn-xs btn-outline-danger" })
+                @if (item.DaAn)
+                {
+                    using (Html.BeginForm("KhoiPhuc", "QuanLySanPham", new { id = item.MaSanPham }, FormMethod.Post, new { style = "display:inline;" }))
+                    {
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-xs btn-success">Khôi phục</button>
+                    }
+                }
+                else
+                {
+                    @Html.ActionLink("Xóa", "Delete", new { id = item.MaSanPham }, new { @class = "btn btn-xs btn-outline-danger" })
+                }
             </td>
         </tr>
     }

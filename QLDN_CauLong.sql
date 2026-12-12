@@ -1,4 +1,4 @@
-﻿IF EXISTS (SELECT name FROM sys.databases WHERE name = 'QLDN_CAULONG')
+IF EXISTS (SELECT name FROM sys.databases WHERE name = 'QLDN_CAULONG')
 BEGIN
     ALTER DATABASE QLDN_CAULONG SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
     DROP DATABASE QLDN_CAULONG;
@@ -24,6 +24,7 @@ CREATE TABLE TaiKhoan (
     Email VARCHAR(100),
     MaQuyen INT,
     NgayTao DATETIME DEFAULT GETDATE(),
+    TrangThai BIT NOT NULL CONSTRAINT DF_TaiKhoan_TrangThai DEFAULT 0,
     FOREIGN KEY (MaQuyen) REFERENCES PhanQuyen(MaQuyen)
 );
 
@@ -89,6 +90,7 @@ CREATE TABLE SanPham (
     CoSize BIT DEFAULT 0,
     CoMau BIT DEFAULT 0,
     NgayTao DATETIME DEFAULT GETDATE(),
+    DaAn BIT NOT NULL DEFAULT 0,
     FOREIGN KEY (MaLoai) REFERENCES LoaiSanPham(MaLoai),
     FOREIGN KEY (MaNhaCungCap) REFERENCES NhaCungCap(MaNhaCungCap),
     FOREIGN KEY (MaKhuyenMai) REFERENCES KhuyenMai(MaKhuyenMai),
@@ -134,8 +136,6 @@ CREATE TABLE KhachHang (
     FOREIGN KEY (MaTaiKhoan) REFERENCES TaiKhoan(MaTaiKhoan)
 );
 
--- Bảng DonHang
--- ✅ FIX: TrangThai chuẩn hóa về 'Đã hoàn thành' (chữ thường) để khớp với các SP thống kê
 CREATE TABLE DonHang (
     MaDonHang INT PRIMARY KEY IDENTITY(1,1),
     NgayDat DATETIME DEFAULT GETDATE(),
@@ -1475,3 +1475,362 @@ BEGIN
     );
     CREATE INDEX IX_TinNhan_NgayGui ON dbo.TinNhan(NgayGui, MaTinNhan);
 END;
+
+-- Cac cap nhat dung chung cho ban khoi tao moi.
+GO
+
+-- Chạy một lần trên database QLDN_CAULONG.
+-- Mỗi khách chỉ được tạo một đánh giá cho một đơn hàng.
+SET ANSI_NULLS ON;
+SET ANSI_PADDING ON;
+SET ANSI_WARNINGS ON;
+SET ARITHABORT ON;
+SET CONCAT_NULL_YIELDS_NULL ON;
+SET QUOTED_IDENTIFIER ON;
+SET NUMERIC_ROUNDABORT OFF;
+GO
+
+IF COL_LENGTH(N'dbo.PhanHoi', N'MaDonHang') IS NULL
+BEGIN
+    ALTER TABLE dbo.PhanHoi ADD MaDonHang INT NULL;
+END;
+GO
+
+IF NOT EXISTS
+(
+    SELECT 1 FROM sys.foreign_keys
+    WHERE name = N'FK_PhanHoi_DonHang'
+      AND parent_object_id = OBJECT_ID(N'dbo.PhanHoi')
+)
+BEGIN
+    ALTER TABLE dbo.PhanHoi
+    ADD CONSTRAINT FK_PhanHoi_DonHang
+        FOREIGN KEY (MaDonHang) REFERENCES dbo.DonHang(MaDonHang);
+END;
+GO
+
+IF NOT EXISTS
+(
+    SELECT 1 FROM sys.indexes
+    WHERE name = N'UX_PhanHoi_MaDonHang_MaKhachHang'
+      AND object_id = OBJECT_ID(N'dbo.PhanHoi')
+)
+BEGIN
+    CREATE UNIQUE INDEX UX_PhanHoi_MaDonHang_MaKhachHang
+        ON dbo.PhanHoi(MaDonHang, MaKhachHang)
+        WHERE MaDonHang IS NOT NULL;
+END;
+GO
+
+-- Dashboard revenue includes completed orders and orders with confirmed MoMo payment.
+CREATE OR ALTER PROCEDURE dbo.ThongKeDoanhThuThang_Nam @Thang INT, @Nam INT
+AS
+BEGIN
+    SELECT MONTH(dh.NgayDat) AS Thang,
+           YEAR(dh.NgayDat) AS Nam,
+           SUM(dh.TongTienSauGiam) AS TongDoanhThu,
+           COUNT(dh.MaDonHang) AS SoLuongDon
+    FROM dbo.DonHang dh
+    WHERE MONTH(dh.NgayDat) = @Thang
+      AND YEAR(dh.NgayDat) = @Nam
+      AND dh.TrangThai IN (N'Đã hoàn thành', N'Đã thanh toán bằng MoMo', N'Đã thanh toán MoMo', N'Đã thanh toán MoMo (mô phỏng)')
+    GROUP BY MONTH(dh.NgayDat), YEAR(dh.NgayDat);
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.ThongKeDoanhThu_Quy @Nam INT
+AS
+BEGIN
+    SELECT DATEPART(QUARTER, dh.NgayDat) AS Quy,
+           YEAR(dh.NgayDat) AS Nam,
+           SUM(dh.TongTienSauGiam) AS TongDoanhThu,
+           COUNT(dh.MaDonHang) AS SoLuongDon
+    FROM dbo.DonHang dh
+    WHERE YEAR(dh.NgayDat) = @Nam
+      AND dh.TrangThai IN (N'Đã hoàn thành', N'Đã thanh toán bằng MoMo', N'Đã thanh toán MoMo', N'Đã thanh toán MoMo (mô phỏng)')
+    GROUP BY DATEPART(QUARTER, dh.NgayDat), YEAR(dh.NgayDat)
+    ORDER BY Quy;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.ThongKeDoanhThuNam @Nam INT
+AS
+BEGIN
+    SELECT YEAR(dh.NgayDat) AS Nam,
+           SUM(dh.TongTienSauGiam) AS TongDoanhThu,
+           COUNT(dh.MaDonHang) AS SoLuongDon
+    FROM dbo.DonHang dh
+    WHERE YEAR(dh.NgayDat) = @Nam
+      AND dh.TrangThai IN (N'Đã hoàn thành', N'Đã thanh toán bằng MoMo', N'Đã thanh toán MoMo', N'Đã thanh toán MoMo (mô phỏng)')
+    GROUP BY YEAR(dh.NgayDat);
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.ThongKeDoanhThuTheoThang @Nam INT
+AS
+BEGIN
+    SELECT MONTH(dh.NgayDat) AS Thang,
+           SUM(dh.TongTienSauGiam) AS TongDoanhThu
+    FROM dbo.DonHang dh
+    WHERE YEAR(dh.NgayDat) = @Nam
+      AND dh.TrangThai IN (N'Đã hoàn thành', N'Đã thanh toán bằng MoMo', N'Đã thanh toán MoMo', N'Đã thanh toán MoMo (mô phỏng)')
+    GROUP BY MONTH(dh.NgayDat)
+    ORDER BY Thang;
+END;
+GO
+
+USE QLDN_CAULONG;
+GO
+
+-- Bổ sung mẫu phụ kiện theo ba loại đang có trong menu và thêm băng cổ tay.
+-- Script có thể chạy lại: không tạo trùng tên sản phẩm hoặc SKU.
+IF NOT EXISTS (SELECT 1 FROM LoaiSanPham WHERE TenLoai = N'Phụ kiện cầu lông')
+    INSERT INTO LoaiSanPham (TenLoai, MoTa) VALUES (N'Phụ kiện cầu lông', N'Túi, balo và phụ kiện tập luyện cầu lông');
+
+DECLARE @LoaiPhuKien INT = (SELECT TOP 1 MaLoai FROM LoaiSanPham WHERE TenLoai = N'Phụ kiện cầu lông');
+DECLARE @NhaCungCap INT = (SELECT TOP 1 MaNhaCungCap FROM NhaCungCap ORDER BY MaNhaCungCap);
+IF NOT EXISTS (SELECT 1 FROM Hang WHERE TenHang = N'Taro')
+    INSERT INTO Hang (TenHang, QuocGia) VALUES (N'Taro', N'Việt Nam');
+IF NOT EXISTS (SELECT 1 FROM Hang WHERE TenHang = N'VS')
+    INSERT INTO Hang (TenHang, QuocGia) VALUES (N'VS', N'Đang cập nhật');
+IF NOT EXISTS (SELECT 1 FROM Hang WHERE TenHang = N'Yasu')
+    INSERT INTO Hang (TenHang, QuocGia) VALUES (N'Yasu', N'Đang cập nhật');
+DECLARE @HangTaro INT = (SELECT TOP 1 MaHang FROM Hang WHERE TenHang = N'Taro');
+DECLARE @HangVictor INT = (SELECT TOP 1 MaHang FROM Hang WHERE TenHang = N'Victor');
+DECLARE @HangLining INT = (SELECT TOP 1 MaHang FROM Hang WHERE TenHang = N'Lining');
+DECLARE @HangYonex INT = (SELECT TOP 1 MaHang FROM Hang WHERE TenHang = N'Yonex');
+
+-- Thêm màu còn thiếu để dùng chung bộ chọn màu của trang chi tiết.
+INSERT INTO MauSac (TenMau)
+SELECT s.TenMau FROM (VALUES
+    (N'Trắng vàng'), (N'Đen vàng'), (N'D - Cam đất'), (N'FB - Xanh đậm'),
+    (N'JC - Tím'), (N'Q - Đỏ'), (N'U - Xanh ngọc'), (N'VK - Xám đen'),
+    (N'Blue/White'), (N'Green/White'), (N'Purple/White')
+) s(TenMau)
+WHERE NOT EXISTS (SELECT 1 FROM MauSac m WHERE m.TenMau = s.TenMau);
+
+DECLARE @BagProducts TABLE
+(
+    TenSanPham NVARCHAR(100), MoTa NVARCHAR(1000), Gia DECIMAL(15,2), Anh VARCHAR(255),
+    TenHang NVARCHAR(100), SKUChinh VARCHAR(50)
+);
+INSERT INTO @BagProducts VALUES
+(N'Túi đựng vợt Yonex Bag 92026 (GC)', N'Túi cầu lông Yonex Bag 92026 làm từ polyester, kích thước 75 x 26 x 33 cm, có 2 ngăn lớn chứa vợt, quần áo và phụ kiện cùng ngăn giày riêng. Có 6 màu lựa chọn.', 950000, 'yonex_92026_den_vang.jpg', N'Yonex', 'VNB021614-DV'),
+(N'Túi đựng vợt Victor AG650', N'Túi đựng vợt Victor AG650 chất liệu polyester, kích thước 72 x 20 x 30 cm, gồm 2 ngăn lớn và 1 ngăn nhỏ; có ngăn đựng vợt và ngăn giày riêng. Có 6 màu lựa chọn.', 799000, 'victor_ag650_cam_dat.jpg', N'Victor', 'VNB029305-JC'),
+(N'Túi đựng vợt Taro TR024-BAG01', N'Túi đựng vợt Taro TR024-BAG01 kích thước 78 x 32 x 24 cm, chất liệu da nhân tạo và vải. Thiết kế có ngăn vợt, ngăn phụ kiện, ngăn giày và túi lưới; có 3 màu lựa chọn.', 599000, 'taro_tr024_blue_white.jpg', N'Taro', 'VNB021689-PW');
+
+-- Chuyển mẫu túi Yonex chung trước đó thành sản phẩm Bag 92026.
+UPDATE p
+SET p.TenSanPham = N'Túi đựng vợt Yonex Bag 92026 (GC)',
+    p.MoTa = b.MoTa,
+    p.GiaGoc = b.Gia,
+    p.HinhAnhDaiDien = b.Anh,
+    p.MaHang = h.MaHang,
+    p.CoSize = 0,
+    p.CoMau = 1
+FROM SanPham p
+JOIN ChiTietSanPham c ON c.MaSanPham = p.MaSanPham
+JOIN @BagProducts b ON b.SKUChinh = 'VNB021614-DV'
+JOIN Hang h ON h.TenHang = b.TenHang
+WHERE c.SKU IN ('PK-TUI-YONEX-ACTIVE', 'VNB021614-DV');
+
+UPDATE c
+SET c.MaMau = (SELECT TOP 1 MaMau FROM MauSac WHERE TenMau = N'Đen vàng'),
+    c.MaSize = NULL, c.GiaBan = 950000, c.SKU = 'VNB021614-DV',
+    c.HinhAnh = 'yonex_92026_den_vang.jpg'
+FROM ChiTietSanPham c
+WHERE c.SKU IN ('PK-TUI-YONEX-ACTIVE', 'VNB021614-DV');
+
+-- Đồng bộ các biến thể đã có sang tên hiển thị của danh mục "Túi đựng vợt".
+UPDATE p
+SET p.TenSanPham = b.TenSanPham, p.MoTa = b.MoTa, p.GiaGoc = b.Gia,
+    p.HinhAnhDaiDien = b.Anh, p.MaHang = h.MaHang, p.CoSize = 0, p.CoMau = 1
+FROM SanPham p
+JOIN ChiTietSanPham c ON c.MaSanPham = p.MaSanPham
+JOIN @BagProducts b ON b.SKUChinh = c.SKU
+JOIN Hang h ON h.TenHang = b.TenHang
+WHERE p.MaLoai = @LoaiPhuKien;
+
+-- Dọn bản trống do lần đồng bộ tên trước, chỉ khi không có chi tiết/đánh giá.
+DELETE p
+FROM SanPham p
+JOIN @BagProducts b ON b.TenSanPham = p.TenSanPham
+WHERE p.MaLoai = @LoaiPhuKien
+  AND NOT EXISTS (SELECT 1 FROM ChiTietSanPham c WHERE c.MaSanPham = p.MaSanPham)
+  AND NOT EXISTS (SELECT 1 FROM PhanHoi r WHERE r.MaSanPham = p.MaSanPham);
+
+INSERT INTO SanPham (TenSanPham, MoTa, GiaGoc, HinhAnhDaiDien, MaLoai, MaNhaCungCap, MaHang, MaKhuyenMai, CoSize, CoMau)
+SELECT b.TenSanPham, b.MoTa, b.Gia, b.Anh, @LoaiPhuKien, @NhaCungCap, h.MaHang, NULL, 0, 1
+FROM @BagProducts b
+JOIN Hang h ON h.TenHang = b.TenHang
+WHERE NOT EXISTS (SELECT 1 FROM SanPham p WHERE p.TenSanPham = b.TenSanPham AND p.MaLoai = @LoaiPhuKien);
+
+UPDATE p
+SET p.MoTa = b.MoTa, p.GiaGoc = b.Gia, p.HinhAnhDaiDien = b.Anh,
+    p.MaHang = h.MaHang, p.CoSize = 0, p.CoMau = 1
+FROM SanPham p
+JOIN @BagProducts b ON b.TenSanPham = p.TenSanPham
+JOIN Hang h ON h.TenHang = b.TenHang;
+
+DECLARE @BagVariants TABLE
+(
+    TenSanPham NVARCHAR(100), TenMau NVARCHAR(50), Gia DECIMAL(15,2),
+    SKU VARCHAR(50), Anh VARCHAR(255)
+);
+INSERT INTO @BagVariants VALUES
+(N'Túi đựng vợt Yonex Bag 92026 (GC)', N'Trắng vàng', 950000, 'VNB021614-TV', 'yonex_92026_trang_vang.jpg'),
+(N'Túi đựng vợt Yonex Bag 92026 (GC)', N'Đen vàng', 950000, 'VNB021614-DV', 'yonex_92026_den_vang.jpg'),
+(N'Túi đựng vợt Yonex Bag 92026 (GC)', N'Cam', 950000, 'VNB021614-C', 'yonex_92026_cam.jpg'),
+(N'Túi đựng vợt Yonex Bag 92026 (GC)', N'Đen', 950000, 'VNB021614-D', 'yonex_92026_den.jpg'),
+(N'Túi đựng vợt Yonex Bag 92026 (GC)', N'Xanh dương', 950000, 'VNB021614-XD', 'yonex_92026_xanh_duong.jpg'),
+(N'Túi đựng vợt Yonex Bag 92026 (GC)', N'Bạc', 950000, 'VNB021614-B', 'yonex_92026_bac.jpg'),
+(N'Túi đựng vợt Victor AG650', N'D - Cam đất', 799000, 'VNB029305-D', 'victor_ag650_cam_dat.jpg'),
+(N'Túi đựng vợt Victor AG650', N'FB - Xanh đậm', 679000, 'VNB029305-FB', 'victor_ag650_xanh_dam.jpg'),
+(N'Túi đựng vợt Victor AG650', N'JC - Tím', 679000, 'VNB029305-JC', 'victor_ag650_tim.jpg'),
+(N'Túi đựng vợt Victor AG650', N'Q - Đỏ', 691000, 'VNB029305-Q', 'victor_ag650_do.jpg'),
+(N'Túi đựng vợt Victor AG650', N'U - Xanh ngọc', 700000, 'VNB029305-U', 'victor_ag650_xanh_ngoc.jpg'),
+(N'Túi đựng vợt Victor AG650', N'VK - Xám đen', 700000, 'VNB029305-VK', 'victor_ag650_xam_den.jpg'),
+(N'Túi đựng vợt Taro TR024-BAG01', N'Blue/White', 599000, 'VNB021689-BW', 'taro_tr024_blue_white.jpg'),
+(N'Túi đựng vợt Taro TR024-BAG01', N'Green/White', 599000, 'VNB021689-GW', 'taro_tr024_green_white.jpg'),
+(N'Túi đựng vợt Taro TR024-BAG01', N'Purple/White', 599000, 'VNB021689-PW', 'taro_tr024_purple_white.jpg');
+
+UPDATE c
+SET c.MaMau = m.MaMau, c.MaSize = NULL, c.GiaBan = v.Gia, c.HinhAnh = v.Anh
+FROM ChiTietSanPham c
+JOIN @BagVariants v ON v.SKU = c.SKU
+JOIN MauSac m ON m.TenMau = v.TenMau;
+
+INSERT INTO ChiTietSanPham (MaSanPham, MaMau, MaSize, GiaBan, SoLuongTon, SKU, HinhAnh)
+SELECT p.MaSanPham, m.MaMau, NULL, v.Gia, 30, v.SKU, v.Anh
+FROM @BagVariants v
+JOIN SanPham p ON p.TenSanPham = v.TenSanPham AND p.MaLoai = @LoaiPhuKien
+JOIN MauSac m ON m.TenMau = v.TenMau
+WHERE NOT EXISTS (SELECT 1 FROM ChiTietSanPham c WHERE c.SKU = v.SKU);
+
+-- Nâng mẫu balo Victor cũ lên đúng sản phẩm BR5081-HYQ.
+UPDATE p
+SET p.TenSanPham = N'Balo cầu lông Victor BR5081-HYQ chính hãng',
+    p.MoTa = N'Balo Victor BR5081-HYQ màu Bright White, chất liệu Polyester kết hợp PU Leather, kích thước 32 x 20 x 48 cm. Thiết kế ngăn đựng vợt, ngăn giày, ngăn phụ kiện chống nhiệt và dây đeo điều chỉnh.',
+    p.GiaGoc = 1400000,
+    p.HinhAnhDaiDien = 'balo_victor_br5081_hyq.jpg',
+    p.MaHang = @HangVictor
+FROM SanPham p
+JOIN ChiTietSanPham c ON c.MaSanPham = p.MaSanPham
+WHERE c.SKU = 'PK-BALO-VICTOR-TEAM';
+
+UPDATE ChiTietSanPham
+SET SKU = 'VNB030648', GiaBan = 1400000, HinhAnh = 'balo_victor_br5081_hyq.jpg'
+WHERE SKU = 'PK-BALO-VICTOR-TEAM';
+
+-- Chuẩn hóa các mẫu balo này khi chạy lại script.
+UPDATE p SET p.GiaGoc = s.Gia, p.MoTa = s.MoTa, p.HinhAnhDaiDien = s.Anh, p.MaHang = h.MaHang
+FROM SanPham p
+JOIN ChiTietSanPham c ON c.MaSanPham = p.MaSanPham
+JOIN (VALUES
+    ('VNB030648', N'Balo cầu lông Victor BR5081-HYQ chính hãng', N'Balo Victor BR5081-HYQ màu Bright White, chất liệu Polyester kết hợp PU Leather, kích thước 32 x 20 x 48 cm. Thiết kế ngăn đựng vợt, ngăn giày, ngăn phụ kiện chống nhiệt và dây đeo điều chỉnh.', 1400000, 'balo_victor_br5081_hyq.jpg', N'Victor'),
+    ('VNB030740', N'Balo cầu lông Lining ABSW639-1 China Master 2026 chính hãng', N'Balo Lining China Master 2026, thiết kế unisex với ngăn đựng giày riêng. Chất liệu chính gồm 70% polyurethane và 30% polyester; lớp lót và các mảng phụ bằng polyester. Sản xuất tại Trung Quốc.', 990000, 'balo_lining_absw639_1.jpg', N'Lining'),
+    ('VNB031029', N'Balo cầu lông Yonex BAGBA02612VE Dark Blue chính hãng', N'Balo Yonex màu Dark Blue, chất liệu PU và polyester, kích thước 31,5 x 21 x 48 cm, dung tích 29 lít. Có ngăn giày, ống đựng cầu, túi đựng bình nước, túi giặt, dây ngực và khóa kéo YKK. Sản xuất tại Trung Quốc.', 4319000, 'balo_yonex_bagba02612ve.jpg', N'Yonex'),
+    ('VNB030073', N'Băng cổ tay VS VH8310 chính hãng', N'Băng hỗ trợ cổ tay VS VH8310 màu đen, size Oversize. Chất liệu vải OK ép xốp cao su Neoprene co giãn 4 chiều, có dây đai khóa dán Velcro bản rộng giúp điều chỉnh độ ôm và hỗ trợ cố định cổ tay.', 150000, 'bang_co_tay_vs_vh8310.jpg', N'VS'),
+    ('VNB028892', N'Băng cổ tay Yasu 7937 chính hãng', N'Băng quấn cổ tay Yasu 7937 dạng xỏ ngón, freesize. Chất liệu Cloth và Leica, bản quấn rộng, khóa dán chắc chắn, bề mặt đục lỗ thoáng khí, hỗ trợ cố định và trợ lực cổ tay.', 60000, 'bang_co_tay_yasu_7937.jpg', N'Yasu'),
+    ('VNB021356', N'Băng cổ tay Lining AQAH254-1', N'Băng cổ tay Lining AQAH254-1 phiên bản CH, chất liệu cotton thấm hút mồ hôi, co giãn và thoáng khí. Thiết kế áp suất nhẹ giúp cổ tay ổn định khi chơi cầu lông và các môn thể thao.', 110000, 'bang_co_tay_lining_aqah254_1.jpg', N'Lining')
+) s(SKU, TenSanPham, MoTa, Gia, Anh, TenHang) ON s.SKU = c.SKU
+JOIN Hang h ON h.TenHang = s.TenHang;
+
+UPDATE ChiTietSanPham SET GiaBan = 1400000, HinhAnh = 'balo_victor_br5081_hyq.jpg' WHERE SKU = 'VNB030648';
+UPDATE ChiTietSanPham SET GiaBan = 990000, HinhAnh = 'balo_lining_absw639_1.jpg' WHERE SKU = 'VNB030740';
+UPDATE ChiTietSanPham SET GiaBan = 4319000, HinhAnh = 'balo_yonex_bagba02612ve.jpg' WHERE SKU = 'VNB031029';
+
+-- Gỡ mẫu băng cổ tay Yonex cũ nếu chưa được dùng trong giao dịch hoặc dữ liệu lịch sử.
+DELETE c
+FROM ChiTietSanPham c
+JOIN SanPham p ON p.MaSanPham = c.MaSanPham
+WHERE p.TenSanPham = N'Băng cổ tay Yonex thể thao'
+  AND c.SKU = 'PK-BANGTAY-YONEX-PAIR'
+  AND NOT EXISTS (SELECT 1 FROM ChiTietDonHang d WHERE d.MaChiTietSanPham = c.MaChiTiet)
+  AND NOT EXISTS (SELECT 1 FROM GioHang g WHERE g.MaChiTietSanPham = c.MaChiTiet)
+  AND NOT EXISTS (SELECT 1 FROM LichSuThayDoiGia l WHERE l.MaChiTiet = c.MaChiTiet)
+  AND NOT EXISTS (SELECT 1 FROM ThongSoVot t WHERE t.MaChiTiet = c.MaChiTiet)
+  AND NOT EXISTS (SELECT 1 FROM PhanHoi r WHERE r.MaSanPham = p.MaSanPham);
+
+DELETE p
+FROM SanPham p
+WHERE p.TenSanPham = N'Băng cổ tay Yonex thể thao'
+  AND NOT EXISTS (SELECT 1 FROM ChiTietSanPham c WHERE c.MaSanPham = p.MaSanPham)
+  AND NOT EXISTS (SELECT 1 FROM PhanHoi r WHERE r.MaSanPham = p.MaSanPham);
+
+-- Chuyển sản phẩm grip mẫu trước đó sang đúng sản phẩm Taro Grip Y.
+DECLARE @GripYLegacyId INT = (SELECT TOP 1 MaSanPham FROM SanPham WHERE TenSanPham = N'Dây cuốn cán Yonex Super Grap' AND MaLoai = @LoaiPhuKien);
+IF @GripYLegacyId IS NOT NULL
+BEGIN
+    UPDATE SanPham
+    SET TenSanPham = N'Quấn cán Taro Grip Y QC01-26 chính hãng',
+        MoTa = N'Taro Grip Y QC01-26, PU cao cấp, kích thước 2,7 x 110 cm, dày 0,7 mm. Bề mặt êm, bám tốt và thấm hút mồ hôi; có nhiều màu lựa chọn.',
+        GiaGoc = 10000,
+        HinhAnhDaiDien = 'taro_grip_y_qc01_26.jpg',
+        MaHang = @HangTaro
+    WHERE MaSanPham = @GripYLegacyId;
+
+    UPDATE ChiTietSanPham
+    SET GiaBan = 10000,
+        SKU = 'VNB030136',
+        HinhAnh = 'taro_grip_y_qc01_26.webp'
+    WHERE MaSanPham = @GripYLegacyId AND SKU = 'PK-QUANCAN-YONEX-SG';
+END;
+
+UPDATE ChiTietSanPham
+    SET SKU = 'VNB030136', GiaBan = 10000, HinhAnh = 'taro_grip_y_qc01_26.jpg'
+WHERE SKU = 'PK-TARO-GRIP-Y-QC01-26';
+UPDATE ChiTietSanPham
+    SET SKU = 'VNB030135', GiaBan = 15000, HinhAnh = 'taro_grip_x_qc01_26.jpg'
+WHERE SKU = 'PK-TARO-GRIP-X-QC01-26';
+UPDATE ChiTietSanPham SET HinhAnh = 'taro_grip_y_qc01_26.jpg' WHERE SKU = 'VNB030136';
+UPDATE ChiTietSanPham SET HinhAnh = 'taro_grip_x_qc01_26.jpg' WHERE SKU = 'VNB030135';
+
+-- Đảm bảo sản phẩm đang có được chuẩn hóa tên theo mục lọc "Dây cuốn cán".
+UPDATE p
+SET p.TenSanPham = N'Quấn cán Taro Grip Y QC01-26 chính hãng',
+    p.MoTa = N'Taro Grip Y QC01-26, PU cao cấp, kích thước 2,7 x 110 cm, dày 0,7 mm. Bề mặt êm, bám tốt và thấm hút mồ hôi; có nhiều màu lựa chọn.',
+    p.GiaGoc = 10000,
+    p.HinhAnhDaiDien = 'taro_grip_y_qc01_26.jpg',
+    p.MaHang = @HangTaro
+FROM SanPham p
+JOIN ChiTietSanPham c ON c.MaSanPham = p.MaSanPham
+WHERE c.SKU = 'VNB030136';
+
+UPDATE p
+SET p.TenSanPham = N'Quấn cán Taro Grip X QC01-26 chính hãng',
+    p.MoTa = N'Taro Grip X QC01-26, PU cao cấp, kích thước 2,7 x 110 cm, dày 0,6 mm. Bề mặt mềm, bám tốt và thấm hút mồ hôi; có nhiều màu lựa chọn.',
+    p.GiaGoc = 15000,
+    p.HinhAnhDaiDien = 'taro_grip_x_qc01_26.jpg',
+    p.MaHang = @HangTaro
+FROM SanPham p
+JOIN ChiTietSanPham c ON c.MaSanPham = p.MaSanPham
+WHERE c.SKU = 'VNB030135';
+
+DECLARE @Seed TABLE
+(
+    TenSanPham NVARCHAR(100), MoTa NVARCHAR(500), Gia DECIMAL(15,2), Anh VARCHAR(255),
+    TenHang NVARCHAR(100), SKU VARCHAR(50)
+);
+INSERT INTO @Seed VALUES
+(N'Quấn cán Taro Grip Y QC01-26 chính hãng', N'Taro Grip Y QC01-26, PU cao cấp, kích thước 2,7 x 110 cm, dày 0,7 mm. Bề mặt êm, bám tốt và thấm hút mồ hôi; có nhiều màu lựa chọn.', 10000, 'taro_grip_y_qc01_26.jpg', N'Taro', 'VNB030136'),
+(N'Quấn cán Taro Grip X QC01-26 chính hãng', N'Taro Grip X QC01-26, PU cao cấp, kích thước 2,7 x 110 cm, dày 0,6 mm. Bề mặt mềm, bám tốt và thấm hút mồ hôi; có nhiều màu lựa chọn.', 15000, 'taro_grip_x_qc01_26.jpg', N'Taro', 'VNB030135'),
+(N'Balo cầu lông Victor BR5081-HYQ chính hãng', N'Balo Victor BR5081-HYQ màu Bright White, chất liệu Polyester kết hợp PU Leather, kích thước 32 x 20 x 48 cm. Thiết kế ngăn đựng vợt, ngăn giày, ngăn phụ kiện chống nhiệt và dây đeo điều chỉnh.', 1400000, 'balo_victor_br5081_hyq.jpg', N'Victor', 'VNB030648'),
+(N'Balo cầu lông Lining ABSW639-1 China Master 2026 chính hãng', N'Balo Lining China Master 2026, thiết kế unisex với ngăn đựng giày riêng. Chất liệu chính gồm 70% polyurethane và 30% polyester; lớp lót và các mảng phụ bằng polyester. Sản xuất tại Trung Quốc.', 990000, 'balo_lining_absw639_1.jpg', N'Lining', 'VNB030740'),
+(N'Balo cầu lông Yonex BAGBA02612VE Dark Blue chính hãng', N'Balo Yonex màu Dark Blue, chất liệu PU và polyester, kích thước 31,5 x 21 x 48 cm, dung tích 29 lít. Có ngăn giày, ống đựng cầu, túi đựng bình nước, túi giặt, dây ngực và khóa kéo YKK. Sản xuất tại Trung Quốc.', 4319000, 'balo_yonex_bagba02612ve.jpg', N'Yonex', 'VNB031029'),
+(N'Băng cổ tay VS VH8310 chính hãng', N'Băng hỗ trợ cổ tay VS VH8310 màu đen, size Oversize. Chất liệu vải OK ép xốp cao su Neoprene co giãn 4 chiều, có dây đai khóa dán Velcro bản rộng giúp điều chỉnh độ ôm và hỗ trợ cố định cổ tay.', 150000, 'bang_co_tay_vs_vh8310.jpg', N'VS', 'VNB030073'),
+(N'Băng cổ tay Yasu 7937 chính hãng', N'Băng quấn cổ tay Yasu 7937 dạng xỏ ngón, freesize. Chất liệu Cloth và Leica, bản quấn rộng, khóa dán chắc chắn, bề mặt đục lỗ thoáng khí, hỗ trợ cố định và trợ lực cổ tay.', 60000, 'bang_co_tay_yasu_7937.jpg', N'Yasu', 'VNB028892'),
+(N'Băng cổ tay Lining AQAH254-1', N'Băng cổ tay Lining AQAH254-1 phiên bản CH, chất liệu cotton thấm hút mồ hôi, co giãn và thoáng khí. Thiết kế áp suất nhẹ giúp cổ tay ổn định khi chơi cầu lông và các môn thể thao.', 110000, 'bang_co_tay_lining_aqah254_1.jpg', N'Lining', 'VNB021356');
+
+INSERT INTO SanPham (TenSanPham, MoTa, GiaGoc, HinhAnhDaiDien, MaLoai, MaNhaCungCap, MaHang, MaKhuyenMai, CoSize, CoMau)
+SELECT s.TenSanPham, s.MoTa, s.Gia, s.Anh, @LoaiPhuKien, @NhaCungCap, h.MaHang, NULL, 0, 0
+FROM @Seed s
+JOIN Hang h ON h.TenHang = s.TenHang
+WHERE NOT EXISTS (SELECT 1 FROM SanPham p WHERE p.TenSanPham = s.TenSanPham AND p.MaLoai = @LoaiPhuKien);
+
+INSERT INTO ChiTietSanPham (MaSanPham, MaMau, MaSize, GiaBan, SoLuongTon, SKU, HinhAnh)
+SELECT p.MaSanPham, NULL, NULL, s.Gia, 30, s.SKU, s.Anh
+FROM @Seed s
+JOIN SanPham p ON p.TenSanPham = s.TenSanPham AND p.MaLoai = @LoaiPhuKien
+WHERE NOT EXISTS (SELECT 1 FROM ChiTietSanPham c WHERE c.SKU = s.SKU);
+GO

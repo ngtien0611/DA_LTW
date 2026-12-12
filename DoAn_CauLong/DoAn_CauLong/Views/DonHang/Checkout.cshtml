@@ -30,6 +30,10 @@
     .checkout-address-default { display:inline-block; margin-top:6px; padding:1px 7px; border:1px solid var(--primary-color, #3CB371); border-radius:12px; color:var(--primary-dark, #2E8B57); font-size:12px; }
     .checkout-picker-close { width:40px; height:40px; border:0; border-radius:50%; background:transparent; font-size:25px; line-height:1; color:#59615d; }
     .checkout-picker-close:hover { background:#f1f5f2; }
+    .checkout-payment-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+    .checkout-payment-actions .btn { display:inline-flex; align-items:center; justify-content:center; min-height:46px; margin:0; padding:8px 12px; font-size:16px; white-space:nowrap; }
+    .checkout-payment-actions .btn-momo { background:#a50064; border-color:#a50064; color:#fff; }
+    .checkout-payment-actions .btn-momo img { width:25px; height:25px; margin-right:8px; background:#fff; border-radius:4px; padding:2px; }
     @@media (max-width:600px) { .checkout-address-summary { align-items:flex-start; flex-direction:column; } .checkout-address-actions { width:100%; } }
 </style>
 
@@ -121,14 +125,16 @@
                     <textarea id="GhiChu" name="GhiChu" class="form-control" rows="2"></textarea>
                 </div>
                 <hr />
-                <button type="submit" class="btn btn-primary btn-lg">Thanh toán khi nhận hàng</button>
-                <button type="submit" formaction="@Url.Action("Checkout", "DonHang")" name="PhuongThucThanhToan" value="QR" class="btn btn-success btn-lg">QR Agribank</button>
-                <button type="submit" formaction="@Url.Action("PaymentMoMo", "DonHang")" class="btn btn-danger btn-lg" style="background-color:#a50064;border-color:#a50064;color:white;margin-left:10px;display:inline-flex;align-items:center">
-                    <img src="@Url.Content("~/Content/images/logo_momo.png")" alt="MoMo" style="width:25px;height:25px;margin-right:8px;background-color:white;border-radius:4px;padding:2px" />
-                    @(ViewBag.MoMoDemoMode == true ? "Thanh toán MoMo (mô phỏng)" : "Thanh toán qua MoMo")
-                </button>
+                <div class="checkout-payment-actions">
+                    <button type="submit" class="btn btn-primary btn-lg">Thanh toán khi nhận hàng</button>
+                    <button type="submit" formaction="@Url.Action("Checkout", "DonHang")" name="PhuongThucThanhToan" value="QR" class="btn btn-success btn-lg">QR Ngân hàng</button>
+                    <button type="submit" formaction="@Url.Action("PaymentMoMo", "DonHang")" class="btn btn-danger btn-lg btn-momo">
+                        <img src="@Url.Content("~/Content/images/logo_momo.png")" alt="" />
+                        @(ViewBag.MoMoDemoMode == true ? "Thanh toán MoMo (mô phỏng)" : "Thanh toán qua MoMo")
+                    </button>
+                </div>
                 if (ViewBag.MoMoDemoMode == true)
-                { <p class="small text-muted mt-2">Chế độ mô phỏng để trình diễn; không kết nối ví và không trừ tiền thật.</p> }
+                { <p class="small text-muted mt-2"></p> }
             }
         </div>
 

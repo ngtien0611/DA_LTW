@@ -52,7 +52,11 @@ else
                     </td>
                     <td class="cart-line-total">@item.ThanhTien.ToString("N0") đ</td>
                     <td>
-                        <a href="@Url.Action("RemoveFromCart", "Home", new { maGioHang = item.MaGioHang })" class="btn btn-sm btn-danger">Xóa</a>
+                        @using (Html.BeginForm("RemoveFromCart", "Home", new { maGioHang = item.MaGioHang }, FormMethod.Post, new { style = "display:inline" }))
+                        {
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-sm btn-danger">Xóa</button>
+                        }
                     </td>
                 </tr>
             }
@@ -61,7 +65,7 @@ else
 
     <div class="cart-summary" style="text-align: right; margin-top: 20px;">
         <h3>Tổng tiền giỏ hàng: <span id="cart-total" style="color: #f36f21;">@total.ToString("N0") đ</span></h3>
-        <a href="@Url.Action("Checkout", "DonHang")" class="btn btn-primary btn-checkout" style="background-color: #f36f21; border-color: #f36f21; padding: 10px 20px;">
+        <a href="@Url.Action("Checkout", "DonHang", new { fromCart = true })" class="btn btn-primary btn-checkout" style="background-color: #f36f21; border-color: #f36f21; padding: 10px 20px;">
             Tiến hành Thanh toán
         </a>
     </div>
