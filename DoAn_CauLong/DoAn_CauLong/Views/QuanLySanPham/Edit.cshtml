@@ -18,7 +18,7 @@
     <div class="form-horizontal">
         <h4>Thông Tin Chung Sản Phẩm</h4>
         <hr />
-        @Html.ValidationSummary(true, "", new { @class = "text-danger" })
+        @Html.ValidationSummary(false, "", new { @class = "text-danger" })
 
         @* Bắt buộc phải có HiddenFor MaSanPham để biết đang sửa đối tượng nào *@
         @Html.HiddenFor(model => model.MaSanPham)

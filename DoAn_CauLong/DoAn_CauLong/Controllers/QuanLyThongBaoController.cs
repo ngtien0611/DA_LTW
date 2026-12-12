@@ -6,9 +6,11 @@ using System.Data.SqlClient;
 using System.Linq;
 using System.Web;
 using System.Web.Mvc;
+using DoAn_CauLong.Filters;
 
 namespace DoAn_CauLong.Controllers
 {
+    [CheckAdmin]
     public class QuanLyThongBaoController : Controller
     {
         // GET: QuanLyThongBao

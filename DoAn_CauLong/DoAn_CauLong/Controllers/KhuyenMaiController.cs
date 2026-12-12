@@ -28,7 +28,7 @@ namespace DoAn_CauLong.Controllers
                 var products = data.SanPhams
                     .Include(s => s.KhuyenMai)
                     .Include(s => s.Hang)
-                    .Where(s => s.MaKhuyenMai == km.MaKhuyenMai)
+                    .Where(s => !s.DaAn && s.MaKhuyenMai == km.MaKhuyenMai)
                     .OrderByDescending(s => s.NgayTao)
                     .ToList();
 

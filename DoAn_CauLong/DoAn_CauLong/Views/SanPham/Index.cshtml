@@ -1,13 +1,93 @@
 ﻿@model List<DoAn_CauLong.Models.SanPham>
 
 @{
-    ViewBag.Title = "Danh sách sản phẩm";
+    if (ViewBag.Title == null) { ViewBag.Title = "Danh sách sản phẩm"; }
+    var loaiFilterOptions = ViewBag.FilterLoaiOptions as System.Collections.Generic.List<System.Web.Mvc.SelectListItem> ?? new System.Collections.Generic.List<System.Web.Mvc.SelectListItem>();
+    var hangFilterOptions = ViewBag.FilterHangOptions as System.Collections.Generic.List<System.Web.Mvc.SelectListItem> ?? new System.Collections.Generic.List<System.Web.Mvc.SelectListItem>();
+    var nhaCungCapFilterOptions = ViewBag.FilterNhaCungCapOptions as System.Collections.Generic.List<System.Web.Mvc.SelectListItem> ?? new System.Collections.Generic.List<System.Web.Mvc.SelectListItem>();
+    var mauFilterOptions = ViewBag.FilterMauOptions as System.Collections.Generic.List<System.Web.Mvc.SelectListItem> ?? new System.Collections.Generic.List<System.Web.Mvc.SelectListItem>();
+    var sizeFilterOptions = ViewBag.FilterSizeOptions as System.Collections.Generic.List<System.Web.Mvc.SelectListItem> ?? new System.Collections.Generic.List<System.Web.Mvc.SelectListItem>();
+    var trongLuongFilterOptions = ViewBag.FilterTrongLuongOptions as System.Collections.Generic.List<System.Web.Mvc.SelectListItem> ?? new System.Collections.Generic.List<System.Web.Mvc.SelectListItem>();
+    var doCanBangFilterOptions = ViewBag.FilterDoCanBangOptions as System.Collections.Generic.List<System.Web.Mvc.SelectListItem> ?? new System.Collections.Generic.List<System.Web.Mvc.SelectListItem>();
+    var doCungFilterOptions = ViewBag.FilterDoCungOptions as System.Collections.Generic.List<System.Web.Mvc.SelectListItem> ?? new System.Collections.Generic.List<System.Web.Mvc.SelectListItem>();
+    var chieuDaiFilterOptions = ViewBag.FilterChieuDaiOptions as System.Collections.Generic.List<System.Web.Mvc.SelectListItem> ?? new System.Collections.Generic.List<System.Web.Mvc.SelectListItem>();
+    var sucCangFilterOptions = ViewBag.FilterSucCangOptions as System.Collections.Generic.List<System.Web.Mvc.SelectListItem> ?? new System.Collections.Generic.List<System.Web.Mvc.SelectListItem>();
+    var activeFilterChips = ViewBag.ActiveFilterChips as System.Collections.Generic.List<System.Web.Mvc.SelectListItem> ?? new System.Collections.Generic.List<System.Web.Mvc.SelectListItem>();
+    var hangTypeMap = ViewBag.FilterHangTypeMap as System.Collections.Generic.Dictionary<string, string> ?? new System.Collections.Generic.Dictionary<string, string>();
+    var nhaCungCapTypeMap = ViewBag.FilterNhaCungCapTypeMap as System.Collections.Generic.Dictionary<string, string> ?? new System.Collections.Generic.Dictionary<string, string>();
+    var mauTypeMap = ViewBag.FilterMauTypeMap as System.Collections.Generic.Dictionary<string, string> ?? new System.Collections.Generic.Dictionary<string, string>();
+    var sizeTypeMap = ViewBag.FilterSizeTypeMap as System.Collections.Generic.Dictionary<string, string> ?? new System.Collections.Generic.Dictionary<string, string>();
+    var maLoaiVot = ViewBag.FilterMaLoaiVot == null ? "" : ViewBag.FilterMaLoaiVot.ToString();
+    var selectedSort = ViewBag.FilterSapXepGia as string ?? "new";
+    bool filterKhuyenMai = ViewBag.FilterKhuyenMai == true;
+    bool filterConHang = ViewBag.FilterConHang == true;
 }
 
 <style>
     /* Container */
     .product-list {
         margin-top: 20px;
+    }
+
+    .product-filter {
+        margin: 16px 0 22px;
+        padding: 16px;
+        border: 1px solid #dce9e0;
+        border-radius: 12px;
+        background: #fff;
+        box-shadow: 0 2px 10px rgba(25, 75, 45, .05);
+    }
+    .product-filter details > summary {
+        list-style: none;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 44px;
+        color: #245c3a;
+        font-size: 17px;
+        font-weight: 700;
+    }
+    .product-filter details > summary::-webkit-details-marker { display: none; }
+    .filter-summary-label { display: inline-flex; align-items: center; gap: 10px; }
+    .filter-count { background: #e8f6ed; color: #28784a; border-radius: 20px; padding: 3px 9px; font-size: 12px; }
+    .filter-panel { border-top: 1px solid #e6eee8; margin-top: 12px; padding-top: 16px; }
+    .filter-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 24px; }
+    .filter-group h4 { margin: 0 0 10px; color: #2e6846; font-size: 14px; font-weight: 700; }
+    .filter-choice-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .filter-choice {
+        display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 7px 12px;
+        border: 1px solid #d9e1db; border-radius: 22px; background: #f8faf8; color: #34443a;
+        cursor: pointer; font-size: 13px; margin: 0;
+    }
+    .filter-choice:hover { border-color: #3cb371; background: #f0f8f2; }
+    .filter-choice input { accent-color: #2e8b57; margin: 0; }
+    .filter-choice:focus-within { outline: 3px solid rgba(60,179,113,.25); outline-offset: 2px; }
+    .filter-keyword { max-width: 420px; }
+    .filter-flags { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .filter-panel-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; padding-top: 14px; border-top: 1px solid #e6eee8; }
+    .filter-sort { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+    .filter-sort h3, .active-filter-title { margin: 0; font-size: 17px; font-weight: 700; color: #263b2d; }
+    .filter-sort-options { display: flex; flex-wrap: wrap; gap: 8px; }
+    .filter-sort-button { border: 1px solid #dce3de; border-radius: 22px; min-height: 40px; padding: 7px 14px; background: #f8faf8; color: #34443a; font-weight: 600; }
+    .filter-sort-button:hover, .filter-sort-button.is-active { border-color: #2e8b57; color: #216b40; background: #eaf6ee; }
+    .filter-sort-button:focus-visible, .active-filter-chip:focus-visible, .filter-panel-actions button:focus-visible { outline: 3px solid rgba(60,179,113,.35); outline-offset: 2px; }
+    .active-filter-row { margin-top: 16px; }
+    .active-filter-title { margin-bottom: 9px; }
+    .active-filter-list { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .active-filter-chip { border: 1px solid #b8ddc4; border-radius: 20px; min-height: 38px; padding: 6px 11px; background: #eff8f1; color: #286743; }
+    .active-filter-chip span { margin-left: 5px; font-size: 17px; line-height: 1; }
+    .clear-all-filters { min-height: 38px; padding: 7px 12px; color: #2e6846; border: 1px solid #cbd8ce; border-radius: 8px; text-decoration: none; }
+    .clear-all-filters:hover { background: #f2f7f3; text-decoration: none; }
+    @@media (max-width: 767px) {
+        .filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .filter-sort { align-items: flex-start; flex-direction: column; }
+    }
+    @@media (max-width: 480px) {
+        .filter-fields { grid-template-columns: 1fr; }
+        .product-filter { padding: 12px; }
+        .product-filter details > summary { font-size: 15px; }
+        .filter-sort-button { flex: 1 1 calc(50% - 8px); }
     }
 
     /* Card */
@@ -125,6 +205,205 @@
 
 <div class="container">
     <h2 class="mt-3">@ViewBag.Title</h2>
+
+    @using (Html.BeginForm("TimKiemNangCao", "SanPham", FormMethod.Get, new { id = "productFilterForm" }))
+    {
+        <input type="hidden" name="sapXepGia" id="sapXepGia" value="@selectedSort" />
+        <div class="product-filter" id="productFilter">
+            <details>
+                <summary>
+                    <span class="filter-summary-label"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Chọn theo tiêu chí</span>
+                    @if (activeFilterChips.Any()) { <span class="filter-count">@activeFilterChips.Count đang áp dụng</span> }
+                </summary>
+                <div class="filter-panel">
+                    <div class="filter-group filter-keyword">
+                        <h4><label for="filterKeyword">Từ khóa sản phẩm</label></h4>
+                        <input type="text" id="filterKeyword" name="keyword" class="form-control" value="@ViewBag.FilterKeyword" placeholder="Ví dụ: vợt, giày, Yonex" />
+                    </div>
+                    <div class="filter-fields" style="margin-top:18px">
+                        <div class="filter-group">
+                            <h4>Loại sản phẩm</h4>
+                            <div class="filter-choice-list">
+                                @foreach (var option in loaiFilterOptions)
+                                {
+                                    <label class="filter-choice"><input type="checkbox" name="maLoai" value="@option.Value" checked="@(option.Selected ? "checked" : null)" /><span>@option.Text</span></label>
+                                }
+                            </div>
+                        </div>
+                        <div class="filter-group" data-dependent-group="true">
+                            <h4>Hãng</h4>
+                            <div class="filter-choice-list">
+                                @foreach (var option in hangFilterOptions)
+                                {
+                                    <label class="filter-choice" data-loai-ids="@(hangTypeMap.ContainsKey(option.Value) ? hangTypeMap[option.Value] : "")"><input type="checkbox" name="maHang" value="@option.Value" checked="@(option.Selected ? "checked" : null)" /><span>@option.Text</span></label>
+                                }
+                            </div>
+                        </div>
+                        <div class="filter-group" data-dependent-group="true">
+                            <h4>Nhà cung cấp</h4>
+                            <div class="filter-choice-list">
+                                @foreach (var option in nhaCungCapFilterOptions)
+                                {
+                                    <label class="filter-choice" data-loai-ids="@(nhaCungCapTypeMap.ContainsKey(option.Value) ? nhaCungCapTypeMap[option.Value] : "")"><input type="checkbox" name="maNhaCungCap" value="@option.Value" checked="@(option.Selected ? "checked" : null)" /><span>@option.Text</span></label>
+                                }
+                            </div>
+                        </div>
+                        <div class="filter-group" data-dependent-group="true">
+                            <h4>Màu sắc</h4>
+                            <div class="filter-choice-list">
+                                @foreach (var option in mauFilterOptions)
+                                {
+                                    <label class="filter-choice" data-loai-ids="@(mauTypeMap.ContainsKey(option.Value) ? mauTypeMap[option.Value] : "")"><input type="checkbox" name="maMau" value="@option.Value" checked="@(option.Selected ? "checked" : null)" /><span>@option.Text</span></label>
+                                }
+                            </div>
+                        </div>
+                        <div class="filter-group" data-dependent-group="true">
+                            <h4>Size / phiên bản</h4>
+                            <div class="filter-choice-list">
+                                @foreach (var option in sizeFilterOptions)
+                                {
+                                    <label class="filter-choice" data-loai-ids="@(sizeTypeMap.ContainsKey(option.Value) ? sizeTypeMap[option.Value] : "")"><input type="checkbox" name="maSize" value="@option.Value" checked="@(option.Selected ? "checked" : null)" /><span>@option.Text</span></label>
+                                }
+                            </div>
+                        </div>
+                        <div class="filter-group" data-dependent-group="true" data-loai-ids="@maLoaiVot">
+                            <h4>Trọng lượng vợt</h4>
+                            <div class="filter-choice-list">
+                                @foreach (var option in trongLuongFilterOptions)
+                                { <label class="filter-choice" data-loai-ids="@maLoaiVot"><input type="checkbox" name="trongLuong" value="@option.Value" checked="@(option.Selected ? "checked" : null)" /><span>@option.Text</span></label> }
+                            </div>
+                        </div>
+                        <div class="filter-group" data-dependent-group="true" data-loai-ids="@maLoaiVot">
+                            <h4>Điểm cân bằng</h4>
+                            <div class="filter-choice-list">
+                                @foreach (var option in doCanBangFilterOptions)
+                                { <label class="filter-choice" data-loai-ids="@maLoaiVot"><input type="checkbox" name="doCanBang" value="@option.Value" checked="@(option.Selected ? "checked" : null)" /><span>@option.Text</span></label> }
+                            </div>
+                        </div>
+                        <div class="filter-group" data-dependent-group="true" data-loai-ids="@maLoaiVot">
+                            <h4>Độ cứng</h4>
+                            <div class="filter-choice-list">
+                                @foreach (var option in doCungFilterOptions)
+                                { <label class="filter-choice" data-loai-ids="@maLoaiVot"><input type="checkbox" name="doCung" value="@option.Value" checked="@(option.Selected ? "checked" : null)" /><span>@option.Text</span></label> }
+                            </div>
+                        </div>
+                        <div class="filter-group" data-dependent-group="true" data-loai-ids="@maLoaiVot">
+                            <h4>Chiều dài vợt</h4>
+                            <div class="filter-choice-list">
+                                @foreach (var option in chieuDaiFilterOptions)
+                                { <label class="filter-choice" data-loai-ids="@maLoaiVot"><input type="checkbox" name="chieuDai" value="@option.Value" checked="@(option.Selected ? "checked" : null)" /><span>@option.Text</span></label> }
+                            </div>
+                        </div>
+                        <div class="filter-group" data-dependent-group="true" data-loai-ids="@maLoaiVot">
+                            <h4>Sức căng</h4>
+                            <div class="filter-choice-list">
+                                @foreach (var option in sucCangFilterOptions)
+                                { <label class="filter-choice" data-loai-ids="@maLoaiVot"><input type="checkbox" name="sucCang" value="@option.Value" checked="@(option.Selected ? "checked" : null)" /><span>@option.Text</span></label> }
+                            </div>
+                        </div>
+                    </div>
+                    <p id="selectProductTypeHint" class="text-muted" style="margin-top:16px">Chọn loại sản phẩm để hiện các tiêu chí lọc phù hợp.</p>
+                    <div class="filter-flags" id="generalFilterFlags" hidden>
+                        <label class="filter-choice"><input type="checkbox" name="khuyenMai" value="true" checked="@(filterKhuyenMai ? "checked" : null)" /><span>Đang khuyến mãi</span></label>
+                        <label class="filter-choice"><input type="checkbox" name="conHang" value="true" checked="@(filterConHang ? "checked" : null)" /><span>Còn hàng</span></label>
+                    </div>
+                    <div class="filter-panel-actions">
+                        <button type="button" class="btn btn-default" id="closeProductFilters">Đóng</button>
+                        <button type="submit" class="btn btn-success"><i class="fa-solid fa-check" aria-hidden="true"></i> Xem kết quả</button>
+                    </div>
+                </div>
+            </details>
+
+            <div class="filter-sort">
+                <h3>Sắp xếp theo</h3>
+                <div class="filter-sort-options" role="group" aria-label="Sắp xếp sản phẩm">
+                    <button type="button" class="filter-sort-button @(selectedSort == "popular" ? "is-active" : "")" data-sort="popular" aria-pressed="@(selectedSort == "popular" ? "true" : "false")"><i class="fa-regular fa-star" aria-hidden="true"></i> Phổ biến</button>
+                    <button type="button" class="filter-sort-button @(selectedSort == "hot" ? "is-active" : "")" data-sort="hot" aria-pressed="@(selectedSort == "hot" ? "true" : "false")"><i class="fa-solid fa-tag" aria-hidden="true"></i> Khuyến mãi HOT</button>
+                    <button type="button" class="filter-sort-button @(selectedSort == "asc" ? "is-active" : "")" data-sort="asc" aria-pressed="@(selectedSort == "asc" ? "true" : "false")"><i class="fa-solid fa-arrow-up-wide-short" aria-hidden="true"></i> Giá thấp - cao</button>
+                    <button type="button" class="filter-sort-button @(selectedSort == "desc" ? "is-active" : "")" data-sort="desc" aria-pressed="@(selectedSort == "desc" ? "true" : "false")"><i class="fa-solid fa-arrow-down-wide-short" aria-hidden="true"></i> Giá cao - thấp</button>
+                    <button type="button" class="filter-sort-button @(selectedSort == "new" ? "is-active" : "")" data-sort="new" aria-pressed="@(selectedSort == "new" ? "true" : "false")"><i class="fa-regular fa-clock" aria-hidden="true"></i> Hàng mới về</button>
+                </div>
+            </div>
+
+            @if (activeFilterChips.Any())
+            {
+                <div class="active-filter-row">
+                    <h3 class="active-filter-title">Đang lọc theo</h3>
+                    <div class="active-filter-list">
+                        @foreach (var chip in activeFilterChips)
+                        {
+                            <button type="button" class="active-filter-chip" data-clear-filter="@chip.Value" aria-label="Bỏ lọc @chip.Text">@chip.Text <span aria-hidden="true">&times;</span></button>
+                        }
+                        <a class="clear-all-filters" href="@Url.Action("TimKiemNangCao", "SanPham")">Bỏ chọn tất cả</a>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <script>
+        (function () {
+            var form = document.getElementById('productFilterForm');
+            var panel = document.querySelector('#productFilter details');
+            var typeInputs = form.querySelectorAll('input[name="maLoai"]');
+            var dependentGroups = form.querySelectorAll('[data-dependent-group]');
+            var typeHint = document.getElementById('selectProductTypeHint');
+            var generalFlags = document.getElementById('generalFilterFlags');
+
+            function updateDependentFilters(clearHiddenSelections) {
+                var selectedTypes = Array.prototype.map.call(form.querySelectorAll('input[name="maLoai"]:checked'), function (input) { return input.value; });
+                var hasType = selectedTypes.length > 0;
+                typeHint.hidden = hasType;
+                generalFlags.hidden = !hasType;
+
+                Array.prototype.forEach.call(dependentGroups, function (group) {
+                    var visibleCount = 0;
+                    Array.prototype.forEach.call(group.querySelectorAll('.filter-choice[data-loai-ids]'), function (choice) {
+                        var applicableTypes = (choice.dataset.loaiIds || '').split(',').filter(Boolean);
+                        var isApplicable = hasType && applicableTypes.some(function (id) { return selectedTypes.indexOf(id) >= 0; });
+                        choice.hidden = !isApplicable;
+                        var input = choice.querySelector('input');
+                        if (clearHiddenSelections && !isApplicable && input && input.checked) input.checked = false;
+                        if (isApplicable) visibleCount++;
+                    });
+
+                    var fixedTypes = (group.dataset.loaiIds || '').split(',').filter(Boolean);
+                    var groupHasType = !fixedTypes.length || fixedTypes.some(function (id) { return selectedTypes.indexOf(id) >= 0; });
+                    group.hidden = !hasType || !groupHasType || visibleCount === 0;
+                });
+            }
+
+            Array.prototype.forEach.call(typeInputs, function (input) {
+                input.addEventListener('change', function () { updateDependentFilters(true); });
+            });
+            updateDependentFilters(false);
+
+            document.querySelectorAll('[data-sort]').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    document.getElementById('sapXepGia').value = button.dataset.sort;
+                    form.submit();
+                });
+            });
+            document.querySelectorAll('[data-clear-filter]').forEach(function (button) {
+                button.addEventListener('click', function () {
+                    var filter = button.dataset.clearFilter.split(':');
+                    var name = filter[0], value = filter[1];
+                    if (name === 'keyword') {
+                        document.getElementById('filterKeyword').value = '';
+                    } else if (name === 'khuyenMai' || name === 'conHang') {
+                        var flag = form.querySelector('input[name="' + name + '"]');
+                        if (flag) flag.checked = false;
+                    } else {
+                        form.querySelectorAll('input[name="' + name + '"]').forEach(function (input) {
+                            if (input.value === value) input.checked = false;
+                        });
+                    }
+                    form.submit();
+                });
+            });
+            document.getElementById('closeProductFilters').addEventListener('click', function () { panel.open = false; });
+        })();
+    </script>
 
     @if (Model == null || !Model.Any())
     {

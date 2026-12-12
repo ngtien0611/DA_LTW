@@ -20,6 +20,7 @@ namespace DoAn_CauLong.Controllers
         public ActionResult Index()
         {
             var sp = data.SanPhams
+                         .Where(s => !s.DaAn)
                          .Include(s => s.LoaiSanPham)
                          .Include(s => s.Hang)
                          .Include(s => s.KhuyenMai)
@@ -37,7 +38,9 @@ namespace DoAn_CauLong.Controllers
         {
             // 1. Lấy thông tin sản phẩm cơ bản
             var sanPham = data.SanPhams
+                .Where(sp => !sp.DaAn)
                 .Include(sp => sp.Hang)
+                .Include(sp => sp.LoaiSanPham)
                 .Include(sp => sp.KhuyenMai)
                 .FirstOrDefault(sp => sp.MaSanPham == id);
 
@@ -79,6 +82,18 @@ namespace DoAn_CauLong.Controllers
                 .OrderByDescending(ph => ph.NgayPhanHoi) 
                 .ToList();
 
+            int? maLoaiSanPham = sanPham.MaLoai;
+            int? maHangSanPham = sanPham.MaHang;
+            var relatedByCategory = maLoaiSanPham.HasValue
+                ? data.SanPhams
+                    .Where(sp => !sp.DaAn && sp.MaSanPham != id && sp.MaLoai == maLoaiSanPham)
+                    .Include(sp => sp.KhuyenMai)
+                    .Include(sp => sp.Hang)
+                    .OrderByDescending(sp => sp.NgayTao)
+                    .Take(4)
+                    .ToList()
+                : new List<SanPham>();
+
             // 5. Chuẩn bị ViewModel
             var viewModel = new ProductDetailViewModel
             {
@@ -99,7 +114,8 @@ namespace DoAn_CauLong.Controllers
                 // Lấy thông số vợt (giả sử các biến thể có cùng thông số, lấy cái đầu tiên)
                 ThongSoVot = variants.SelectMany(v => v.ThongSoVots).FirstOrDefault(),
 
-                Reviews = reviews
+                Reviews = reviews,
+                RelatedByCategory = relatedByCategory
             };
 
             return View(viewModel);
@@ -107,7 +123,8 @@ namespace DoAn_CauLong.Controllers
 
         // Thêm sản phẩm vào giỏ hàng
         [HttpPost]
-        [CheckLogin] 
+        [CheckLogin]
+        [ValidateAntiForgeryToken]
         public ActionResult AddToCart(int chiTietId, int quantity)
         {
             try
@@ -122,9 +139,9 @@ namespace DoAn_CauLong.Controllers
 
                 // 2. Kiểm tra tồn kho
                 var productVariant = data.ChiTietSanPhams.Find(chiTietId);
-                if (productVariant == null)
+                if (productVariant == null || data.SanPhams.Any(sp => sp.MaSanPham == productVariant.MaSanPham && sp.DaAn))
                 {
-                    TempData["Error"] = "Sản phẩm không tồn tại.";
+                    TempData["Error"] = "Sản phẩm không tồn tại hoặc đã ngừng kinh doanh.";
                     return Redirect(Request.UrlReferrer?.ToString() ?? Url.Action("Index"));
                 }
 
@@ -190,7 +207,7 @@ namespace DoAn_CauLong.Controllers
         public ActionResult BuyNow(int chiTietId, int quantity)
         {
             var variant = data.ChiTietSanPhams.Include(c => c.SanPham).FirstOrDefault(c => c.MaChiTiet == chiTietId);
-            if (variant == null || quantity < 1 || quantity > (variant.SoLuongTon ?? 0))
+            if (variant == null || variant.SanPham == null || variant.SanPham.DaAn || quantity < 1 || quantity > (variant.SoLuongTon ?? 0))
             {
                 TempData["Error"] = "Sản phẩm không tồn tại hoặc không đủ số lượng.";
                 return RedirectToAction("ChiTietSanPham", new { id = variant?.MaSanPham ?? 0 });
@@ -221,7 +238,7 @@ namespace DoAn_CauLong.Controllers
                 .Include(g => g.ChiTietSanPham.SanPham.KhuyenMai) // Dòng này cực kỳ quan trọng
                 .Include(g => g.ChiTietSanPham.MauSac)
                 .Include(g => g.ChiTietSanPham.Size)
-                .Where(g => g.MaKhachHang == maKhachHang)
+                .Where(g => g.MaKhachHang == maKhachHang && !g.ChiTietSanPham.SanPham.DaAn)
                 .OrderByDescending(g => g.NgayThem)
                 .ToList();
 
@@ -339,7 +356,7 @@ namespace DoAn_CauLong.Controllers
         private void UpdateCartCountInSession(int maKhachHang)
         {
             int totalItems = data.GioHangs
-                         .Where(g => g.MaKhachHang == maKhachHang)
+                         .Where(g => g.MaKhachHang == maKhachHang && !g.ChiTietSanPham.SanPham.DaAn)
                          .Sum(g => (int?)g.SoLuong) ?? 0;
 
             Session["GioHangCount"] = totalItems;
@@ -354,30 +371,26 @@ namespace DoAn_CauLong.Controllers
             }
             base.Dispose(disposing);
         }
-        [CheckLogin]
+        [HttpPost, CheckLogin, ValidateAntiForgeryToken]
         public ActionResult RemoveFromCart(int maGioHang)
         {
             try
             {
-                // 1. Tìm mục giỏ hàng bằng MaGioHang (Primary Key)
-                var cartItem = data.GioHangs.Find(maGioHang);
-                int maKhachHang = -1;
+                int maKhachHang = GetMaKhachHangFromSession();
+                if (maKhachHang == -1)
+                {
+                    return new HttpStatusCodeResult(System.Net.HttpStatusCode.Unauthorized);
+                }
+
+                // Chỉ xóa mục thuộc giỏ của khách đang đăng nhập.
+                var cartItem = data.GioHangs.SingleOrDefault(g =>
+                    g.MaGioHang == maGioHang && g.MaKhachHang == maKhachHang);
 
                 if (cartItem != null)
                 {
-                    // 2. Lấy MaKhachHang của item này TRƯỚC KHI XÓA
-                    //    để biết cần cập nhật lại Session cho ai.
-                    maKhachHang = cartItem.MaKhachHang ?? -1;
-
-                    // 3. Xóa item
                     data.GioHangs.Remove(cartItem);
                     data.SaveChanges();
-
-                    // 4. Cập nhật lại số lượng trong Session
-                    if (maKhachHang != -1)
-                    {
-                        UpdateCartCountInSession(maKhachHang);
-                    }
+                    UpdateCartCountInSession(maKhachHang);
                 }
             }
             catch (Exception ex)

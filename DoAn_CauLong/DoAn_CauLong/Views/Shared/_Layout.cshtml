@@ -102,10 +102,6 @@
                                 }
                                 @if (maQuyen == 2)
                                 {
-                                    <a href="@Url.Action("Index", "QuanLySanPham")" class="user-menu-item" style="font-weight: bold; background: #eee;">
-                                        <i class="fa-solid fa-boxes-stacked"></i>
-                                        Quản lý Sản phẩm
-                                    </a>
                                     <a href="@Url.Action("Index", "QuanLyDonHang")" class="user-menu-item" style="font-weight: bold; background: #eee;">
                                         <i class="fa-solid fa-file-invoice"></i>
                                         Quản lý Đơn hàng
@@ -218,7 +214,7 @@
                                 <div class="product-brands-grid">
                                     <div class="brand-column">
 
-                                        <p class="brand-title">GIÀY YONEX</p>
+                                        <p class="brand-title"><a href="@Url.Action("Index", "SanPham", new { hang = "Yonex", loai = "Giay" })">GIÀY YONEX</a></p>
                                         <a href="@Url.Action("Index", "SanPham", new { hang = "Yonex", loai = "Giay", ten = "65" })">Giày Yonex 65</a>
 
                                         <a href="@Url.Action("Index", "SanPham", new { hang = "Yonex", loai = "Giay", ten = "Aerus" })">Giày Yonex Aerus</a>
@@ -315,12 +311,13 @@
 
                                 <div class="product-brands-grid">
                                     <div class="brand-column">
-                                        <p class="brand-title">PHỤ KIỆN CẦU LÔNG</p>
+                                        <p class="brand-title"><a href="@Url.Action("Index", "SanPham", new { loai = "PhuKien" })">PHỤ KIỆN CẦU LÔNG</a></p>
 
                                         <a href="@Url.Action("Index", "SanPham", new { loai = "PhuKien", ten = "Túi đựng vợt" })">Túi đựng vợt</a>
-                                        <a href="@Url.Action("Index", "SanPham", new { loai = "PhuKien", ten = "Dây cuốn cán" })">Dây cuốn cán</a>
+                                        <a href="@Url.Action("Index", "SanPham", new { loai = "PhuKien", ten = "Taro Grip" })">Dây cuốn cán</a>
 
                                         <a href="@Url.Action("Index", "SanPham", new { loai = "PhuKien", ten = "Balo cầu lông" })">Balo cầu lông</a>
+                                        <a href="@Url.Action("Index", "SanPham", new { loai = "PhuKien", ten = "Băng cổ tay" })">Băng cổ tay</a>
                                     </div>
 
                                 </div>

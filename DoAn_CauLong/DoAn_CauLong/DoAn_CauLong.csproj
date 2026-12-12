@@ -146,6 +146,7 @@
     <Compile Include="Global.asax.cs">
       <DependentUpon>Global.asax</DependentUpon>
     </Compile>
+    <Compile Include="Filters\AdminOnlyAttribute.cs" />
     <Compile Include="Models\AuthorizeAdmin.cs" />
     <Compile Include="Models\CheckAdminAttribute.cs" />
     <Compile Include="Models\CheckLoginAttribute.cs" />
@@ -276,6 +277,31 @@
     <Content Include="Content\images\banner1.png" />
     <Content Include="Content\images\banner2.png" />
     <Content Include="Content\images\banner3.png" />
+    <Content Include="Content\images\banner-phukien.png" />
+    <Content Include="Content\images\balo_lining_absw639_1.jpg" />
+    <Content Include="Content\images\balo_victor_br5081_hyq.jpg" />
+    <Content Include="Content\images\balo_yonex_bagba02612ve.jpg" />
+    <Content Include="Content\images\bang_co_tay_lining_aqah254_1.jpg" />
+    <Content Include="Content\images\bang_co_tay_vs_vh8310.jpg" />
+    <Content Include="Content\images\bang_co_tay_yasu_7937.jpg" />
+    <Content Include="Content\images\taro_tr024_blue_white.jpg" />
+    <Content Include="Content\images\taro_tr024_green_white.jpg" />
+    <Content Include="Content\images\taro_tr024_purple_white.jpg" />
+    <Content Include="Content\images\victor_ag650_cam_dat.jpg" />
+    <Content Include="Content\images\victor_ag650_do.jpg" />
+    <Content Include="Content\images\victor_ag650_tim.jpg" />
+    <Content Include="Content\images\victor_ag650_xam_den.jpg" />
+    <Content Include="Content\images\victor_ag650_xanh_dam.jpg" />
+    <Content Include="Content\images\victor_ag650_xanh_ngoc.jpg" />
+    <Content Include="Content\images\yonex_92026_bac.jpg" />
+    <Content Include="Content\images\yonex_92026_cam.jpg" />
+    <Content Include="Content\images\yonex_92026_den.jpg" />
+    <Content Include="Content\images\yonex_92026_den_vang.jpg" />
+    <Content Include="Content\images\yonex_92026_trang_vang.jpg" />
+    <Content Include="Content\images\yonex_92026_xanh_duong.jpg" />
+    <Content Include="Content\images\phukien_balo_victor.svg" />
+    <Content Include="Content\images\taro_grip_x_qc01_26.jpg" />
+    <Content Include="Content\images\taro_grip_y_qc01_26.jpg" />
     <Content Include="Content\images\default-category.jpg" />
     <Content Include="Content\images\default-product.jpg" />
     <Content Include="Content\images\giay_lining.png" />
@@ -399,6 +425,8 @@
     <Content Include="Views\QuanLySanPham\Edit.cshtml" />
     <Content Include="Views\QuanLySanPham\Delete.cshtml" />
     <Content Include="Views\QuanLySanPham\Details.cshtml" />
+    <Content Include="Views\QuanLySanPham\CreateChiTiet.cshtml" />
+    <Content Include="Views\QuanLySanPham\EditChiTiet.cshtml" />
     <Content Include="Views\Home\Contact.cshtml" />
     <Content Include="Views\ThemPhanHoiSP\ReviewForm.cshtml" />
     <Content Include="Views\QuanLyThongBao\ThongBao.cshtml" />

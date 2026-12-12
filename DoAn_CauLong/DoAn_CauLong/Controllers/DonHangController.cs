@@ -11,6 +11,7 @@ using System.Data.Entity;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Text.RegularExpressions;
 using System.Web;
 using System.Web.Mvc;
 
@@ -82,7 +83,7 @@ namespace DoAn_CauLong.Controllers
         // HIỂN THỊ TRANG THANH TOÁN
 
         [CheckLogin]
-        public ActionResult Checkout()
+        public ActionResult Checkout(bool fromCart = false)
         {
             int maKhachHang = GetMaKhachHangFromSession();
             if (maKhachHang == -1)
@@ -92,6 +93,9 @@ namespace DoAn_CauLong.Controllers
 
             var khachHang = data.KhachHangs.Find(maKhachHang);
 
+            // Người dùng chủ động thanh toán giỏ hàng thì không dùng dữ liệu Mua ngay
+            // còn sót trong session từ lần xem sản phẩm trước.
+            if (fromCart) Session.Remove("BuyNowItem");
             var buyNow = Session["BuyNowItem"] as CartItemViewModel;
             // Lấy giỏ hàng kèm theo thông tin Khuyến Mãi để tính toán
             var cartRawItems = data.GioHangs
@@ -113,6 +117,12 @@ namespace DoAn_CauLong.Controllers
             if (!cartRawItems.Any())
             {
                 TempData["Error"] = "Giỏ hàng của bạn trống. Không thể thanh toán.";
+                return RedirectToAction("ViewCart", "Home");
+            }
+
+            if (cartRawItems.Any(item => item.ChiTietSanPham?.SanPham?.DaAn == true))
+            {
+                TempData["Error"] = "Giỏ hàng có sản phẩm đã ngừng kinh doanh. Vui lòng cập nhật giỏ hàng trước khi thanh toán.";
                 return RedirectToAction("ViewCart", "Home");
             }
 
@@ -191,9 +201,23 @@ namespace DoAn_CauLong.Controllers
         {
             int maKhachHang = GetMaKhachHangFromSession();
             if (maKhachHang == -1) return new HttpStatusCodeResult(HttpStatusCode.Unauthorized);
+            HoTen = (HoTen ?? string.Empty).Trim();
+            SoDienThoai = (SoDienThoai ?? string.Empty).Trim();
+            DiaChi = (DiaChi ?? string.Empty).Trim();
+            if (HoTen.Length == 0 || HoTen.Length > 100
+                || DiaChi.Length == 0 || DiaChi.Length > 500
+                || SoDienThoai.Length > 20
+                || !Regex.IsMatch(SoDienThoai, @"^\+?[0-9][0-9\s-]{7,17}$")
+                || Regex.Replace(SoDienThoai, @"\D", string.Empty).Length < 9
+                || Regex.Replace(SoDienThoai, @"\D", string.Empty).Length > 15)
+            {
+                TempData["Error"] = "Thông tin địa chỉ không hợp lệ. Hãy kiểm tra họ tên, số điện thoại và địa chỉ.";
+                return RedirectToAction("DiaChi", new { returnToCheckout });
+            }
+
             data.Database.ExecuteSqlCommand("UPDATE DiaChiGiaoHang SET HoTen=@HoTen, SoDienThoai=@SDT, DiaChi=@DiaChi WHERE MaDiaChi=@Id AND MaKhachHang=@MaKH",
-                new System.Data.SqlClient.SqlParameter("@HoTen", HoTen.Trim()), new System.Data.SqlClient.SqlParameter("@SDT", SoDienThoai.Trim()),
-                new System.Data.SqlClient.SqlParameter("@DiaChi", DiaChi.Trim()), new System.Data.SqlClient.SqlParameter("@Id", id), new System.Data.SqlClient.SqlParameter("@MaKH", maKhachHang));
+                new System.Data.SqlClient.SqlParameter("@HoTen", HoTen), new System.Data.SqlClient.SqlParameter("@SDT", SoDienThoai),
+                new System.Data.SqlClient.SqlParameter("@DiaChi", DiaChi), new System.Data.SqlClient.SqlParameter("@Id", id), new System.Data.SqlClient.SqlParameter("@MaKH", maKhachHang));
             return RedirectToAction("DiaChi", new { returnToCheckout });
         }
 
@@ -232,6 +256,12 @@ namespace DoAn_CauLong.Controllers
             if (!cartItems.Any())
             {
                 TempData["Error"] = "Giỏ hàng của bạn trống.";
+                return RedirectToAction("ViewCart", "Home");
+            }
+
+            if (cartItems.Any(item => item.ChiTietSanPham?.SanPham?.DaAn == true))
+            {
+                TempData["Error"] = "Đơn hàng có sản phẩm đã ngừng kinh doanh, không thể đặt hàng.";
                 return RedirectToAction("ViewCart", "Home");
             }
 
@@ -344,7 +374,8 @@ namespace DoAn_CauLong.Controllers
             int orderId = (int)Session["QrOrderId"];
             var order = data.DonHangs.FirstOrDefault(d => d.MaDonHang == orderId && d.MaKhachHang == maKhachHang);
             if (order == null) return RedirectToAction("Index");
-            ViewBag.QrUrl = "https://img.vietqr.io/image/AGRIBANK-0967118278-qr_only.png?amount="
+            // VietQR Quick Link nhận mã BIN chính thức của Agribank (970405).
+            ViewBag.QrUrl = "https://img.vietqr.io/image/970405-0967118278-qr_only.png?amount="
                 + ((long)Math.Round(order.TongTienSauGiam ?? order.TongTien ?? 0, MidpointRounding.AwayFromZero))
                 + "&addInfo=" + HttpUtility.UrlEncode("DH" + order.MaDonHang)
                 + "&accountName=" + HttpUtility.UrlEncode("NGUYEN DUC TRI");
@@ -468,6 +499,7 @@ namespace DoAn_CauLong.Controllers
 
         [HttpPost]
         [CheckLogin]
+        [ValidateAntiForgeryToken]
         public ActionResult PaymentMoMo(string HoTenNhan, string SoDienThoaiNhan, string DiaChiGiao, string GhiChu, int? MaDiaChi)
         {
             // 1. Kiểm tra đăng nhập
@@ -526,6 +558,12 @@ namespace DoAn_CauLong.Controllers
             {
                 TempData["Error"] = "Không có sản phẩm hợp lệ để thanh toán. Vui lòng kiểm tra lại giỏ hàng.";
                 return RedirectToAction("Checkout");
+            }
+
+            if (cartItems.Any(item => item.ChiTietSanPham?.SanPham?.DaAn == true))
+            {
+                TempData["Error"] = "Đơn hàng có sản phẩm đã ngừng kinh doanh, không thể thanh toán.";
+                return RedirectToAction("ViewCart", "Home");
             }
 
             // 3. Tính tổng tiền dựa trên GIÁ THỰC TẾ (đã trừ khuyến mãi)

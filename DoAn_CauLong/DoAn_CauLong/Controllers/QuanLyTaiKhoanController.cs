@@ -11,14 +11,19 @@ using System.Web.Mvc;
 
 namespace DoAn_CauLong.Controllers
 {
-    [AuthorizeAdmin]
+    [AdminOnly]
     public class QuanLyTaiKhoanController : Controller
     {
         // GET: QuanLyTaiKhoan
         QLDN_CAULONGEntities data = new QLDN_CAULONGEntities();
         public ActionResult Index()
         {
+            // Tai khoan co TrangThai = 1 van duoc giu trong DB de bao toan du lieu lien quan.
+            var maTaiKhoanHoatDong = data.Database
+                .SqlQuery<int>("SELECT MaTaiKhoan FROM dbo.TaiKhoan WHERE ISNULL(TrangThai, 0) = 0")
+                .ToList();
             var danhSach = data.TaiKhoans
+                       .Where(t => maTaiKhoanHoatDong.Contains(t.MaTaiKhoan))
                        .Include(t => t.PhanQuyen)
                        .Include(t => t.KhachHangs)
                        .OrderBy(t => t.MaQuyen)
@@ -178,10 +183,15 @@ namespace DoAn_CauLong.Controllers
         // GET: QuanLyTaiKhoan/XacNhanXoa/5
         public ActionResult Delete(int id)
         {
-            var taiKhoan = data.TaiKhoans
-                               .Include(t => t.PhanQuyen)
-                               .Include(t => t.KhachHangs) 
-                               .FirstOrDefault(t => t.MaTaiKhoan == id);
+            bool taiKhoanDangHoatDong = data.Database
+                .SqlQuery<int>("SELECT COUNT(1) FROM dbo.TaiKhoan WHERE MaTaiKhoan = @p0 AND ISNULL(TrangThai, 0) = 0", id)
+                .FirstOrDefault() > 0;
+            var taiKhoan = taiKhoanDangHoatDong
+                ? data.TaiKhoans
+                    .Include(t => t.PhanQuyen)
+                    .Include(t => t.KhachHangs)
+                    .FirstOrDefault(t => t.MaTaiKhoan == id)
+                : null;
             if (taiKhoan == null)
             {
                 return HttpNotFound();
@@ -195,36 +205,29 @@ namespace DoAn_CauLong.Controllers
         [ValidateAntiForgeryToken]
         public ActionResult XacNhanXoa(int id)
         {
-            using (var transaction = data.Database.BeginTransaction())
+            try
             {
-                try
+                // Khoa tai khoan thay vi xoa KhachHang/TaiKhoan, giu nguyen don hang,
+                // gio hang, danh gia, tin nhan va dia chi giao hang.
+                int affected = data.Database.ExecuteSqlCommand(
+                    "UPDATE dbo.TaiKhoan SET TrangThai = 1 WHERE MaTaiKhoan = @p0 AND ISNULL(TrangThai, 0) = 0",
+                    id);
+
+                if (affected == 0)
                 {
-                    
-                    var khToDelete = data.KhachHangs.FirstOrDefault(k => k.MaTaiKhoan == id);
-                    if (khToDelete != null)
-                    {
-                        data.KhachHangs.Remove(khToDelete);
-                    }
-
-                    var tkToDelete = data.TaiKhoans.Find(id);
-                    if (tkToDelete != null)
-                    {
-                        data.TaiKhoans.Remove(tkToDelete);
-                    }
-
-                    data.SaveChanges();
-                    transaction.Commit();
-
-                    TempData["Message"] = "Xóa tài khoản thành công!";
-                    return RedirectToAction("Index");
+                    TempData["Error"] = "Tài khoản không tồn tại hoặc đã được ẩn trước đó.";
                 }
-                catch (Exception ex)
+                else
                 {
-                    transaction.Rollback();
-                    TempData["Error"] = "Lỗi khi xóa: " + ex.Message;
-                    return RedirectToAction("Index");
+                    TempData["Message"] = "Đã xóa tài khoản khỏi hệ thống. Dữ liệu liên quan được giữ nguyên.";
                 }
             }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Lỗi khi xóa tài khoản: " + ex.Message;
+            }
+
+            return RedirectToAction("Index");
         }
 
         protected override void Dispose(bool disposing)

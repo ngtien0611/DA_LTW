@@ -8,7 +8,7 @@ namespace DoAn_CauLong.Controllers
 {
     
     //[Authorize]
-    [CheckAdmin] // Giữ kiểm tra quyền truy cập Admin/Nhân viên
+    [AdminOnly]
     public class QuanLyKhuyenMaiController : Controller
     {
         private readonly QLDN_CAULONGEntities db = new QLDN_CAULONGEntities();
