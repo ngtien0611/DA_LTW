@@ -1,0 +1,21 @@
+@{ Layout = "~/Views/Shared/_Layout.cshtml"; }
+<section class="card mx-auto my-5 p-4 shadow-sm" style="max-width:480px">
+    <h2 class="h4">Quên mật khẩu</h2>
+    @if (ViewBag.Sent == true)
+    {
+        <p role="status">Nếu thông tin khớp với một tài khoản đang hoạt động, bạn sẽ nhận được email có liên kết đặt lại mật khẩu. Liên kết có hiệu lực 15 phút. Vui lòng kiểm tra cả thư rác.</p>
+    }
+    else
+    {
+        <p>Nhập email hoặc số điện thoại trong hồ sơ. Liên kết sẽ được gửi đến email đã đăng ký.</p>
+        using (Html.BeginForm())
+        {
+            @Html.AntiForgeryToken()
+            @Html.ValidationSummary(false, "", new { @class = "text-danger" })
+            <label for="lienHe">Email hoặc số điện thoại</label>
+            <input id="lienHe" name="lienHe" class="form-control mw-100 mb-3" autocomplete="username" required maxlength="100" />
+            <button class="btn btn-success w-100">Gửi liên kết đặt lại mật khẩu</button>
+        }
+    }
+    <a class="mt-3" href="@Url.Action("DangNhap")">Quay lại đăng nhập</a>
+</section>

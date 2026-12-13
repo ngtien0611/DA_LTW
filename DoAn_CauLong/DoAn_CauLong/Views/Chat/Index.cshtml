@@ -2,52 +2,103 @@
 <div class="container" style="max-width:760px;padding:25px">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
         <h2 style="margin:0">Chat với nhân viên</h2>
-        <button type="button" id="clearChat" class="btn btn-default" title="Ẩn lịch sử chat cũ trên trình duyệt này; nhân viên vẫn xem được">
+        <button type="button" id="clearChat" disabled class="btn btn-default" title="Ẩn lịch sử trên mọi thiết bị của bạn. Nhân viên vẫn xem được.">
             <i aria-hidden="true"></i> Xóa chat
         </button>
     </div>
     <div id="messages" style="height:380px;overflow:auto;border:1px solid #ddd;padding:15px;margin-bottom:12px"></div>
     @using (Html.BeginForm("Send", "Chat", FormMethod.Post, new { id="chatForm" }))
-    { @Html.AntiForgeryToken() <div class="input-group"><input id="message" class="form-control" maxlength="2000" placeholder="Nhập tin nhắn..." required /><span class="input-group-btn"><button class="btn btn-primary">Gửi</button></span></div> }
+    { @Html.AntiForgeryToken() <div class="input-group"><input id="message" name="noiDung" class="form-control" maxlength="2000" placeholder="Nhập tin nhắn..." required /><span class="input-group-btn"><button class="btn btn-primary">Gửi</button></span></div> }
+    <div id="chatError" class="text-danger" role="alert" style="margin-top:8px;display:none"></div>
 </div>
 <script>
 (function(){
     var accountId='@Session["MaTaiKhoan"]';
     var storageKey='chat-cleared-after-'+accountId;
-    var last=parseInt(localStorage.getItem(storageKey)||'0',10)||0;
-    var loading=false, loaded=false, box=document.getElementById('messages');
+    // Giữ mốc ẩn cũ trên trình duyệt này cho đến khi khách xóa trên tài khoản.
+    var last=0;
+    try { last=parseInt(localStorage.getItem(storageKey),10)||0; } catch(e) {}
+    var loading=false, clearing=false, box=document.getElementById('messages');
     var clearButton=document.getElementById('clearChat');
-    clearButton.disabled=true;
+    var errorBox=document.getElementById('chatError');
+    function hideThrough(id){
+        last=Math.max(last,id);
+        while(box.firstElementChild && Number(box.firstElementChild.dataset.id)<=id){
+            box.firstElementChild.remove();
+        }
+        clearButton.disabled=clearing || !box.firstElementChild;
+    }
     function refresh(){
-        if(loading)return;
+        if(loading || clearing)return;
         loading=true;
-        fetch('@Url.Action("Messages", "Chat")?after='+last)
-            .then(r=>r.json())
+        fetch('@Url.Action("Messages", "Chat")?after='+last,{cache:'no-store'})
+            .then(function(r){
+                if(!r.ok || r.redirected) throw new Error();
+                hideThrough(Number(r.headers.get('X-Chat-Cleared-Through')) || 0);
+                return r.json();
+            })
             .then(rows=>{
                 rows.forEach(m=>{
-                    last=Math.max(last,m.MaTinNhan);
+                    if(m.MaTinNhan<=last)return;
+                    last=m.MaTinNhan;
                     var p=document.createElement('p');
+                    p.dataset.id=String(last);
                     p.textContent=(m.LaNhanVien?'Nhân viên: ':'Bạn: ')+m.NoiDung+' · '+new Date(parseInt(m.NgayGui.substr(6))).toLocaleString('vi-VN');
                     box.appendChild(p);
                 });
                 if(rows.length)box.scrollTop=box.scrollHeight;
             })
+            .catch(function(){
+                errorBox.textContent='Không tải được tin nhắn. Hãy kiểm tra kết nối hoặc đăng nhập lại.';
+                errorBox.style.display='block';
+            })
             .finally(()=>{
                 loading=false;
-                loaded=true;
-                clearButton.disabled=false;
+                clearButton.disabled=clearing || !box.firstElementChild;
             });
     }
     clearButton.addEventListener('click',function(){
-        if(!loaded)return;
-        box.textContent='';
-        localStorage.setItem(storageKey,String(last));
+        if(clearing || !box.firstElementChild)return;
+        var through=last;
+        if(!confirm('Xóa lịch sử chat đã hiển thị trên mọi thiết bị của bạn? Nhân viên vẫn xem được lịch sử này.'))return;
+        clearing=true;
+        clearButton.disabled=true;
+        errorBox.style.display='none';
+        var form=new FormData();
+        form.append('__RequestVerificationToken',document.querySelector('#chatForm input[name="__RequestVerificationToken"]').value);
+        form.append('denMaTinNhan',String(through));
+        fetch('@Url.Action("XoaChat", "Chat")',{method:'POST',body:form})
+            .then(function(response){
+                if(response.status!==204)throw new Error();
+                hideThrough(through);
+                try { localStorage.removeItem(storageKey); } catch(e) {}
+            })
+            .catch(function(){
+                errorBox.textContent='Chưa thể xóa lịch sử chat. Hãy tải lại trang rồi thử lại.';
+                errorBox.style.display='block';
+            })
+            .finally(function(){
+                clearing=false;
+                clearButton.disabled=!box.firstElementChild;
+                refresh();
+            });
     });
     document.getElementById('chatForm').addEventListener('submit',function(e){
         e.preventDefault();
-        var input=document.getElementById('message'),form=new FormData(this);
-        form.append('noiDung',input.value);
-        fetch(this.action,{method:'POST',body:form}).then(()=>{input.value='';refresh();});
+        var input=document.getElementById('message'),text=input.value.trim(),form=new FormData(this);
+        if(!text)return;
+        form.set('noiDung',text);
+        errorBox.style.display='none';
+        fetch(this.action,{method:'POST',body:form})
+            .then(function(response){
+                if(!response.ok)throw new Error('Không gửi được tin nhắn (HTTP '+response.status+'). Hãy tải lại trang rồi thử lại.');
+                input.value='';
+                refresh();
+            })
+            .catch(function(error){
+                errorBox.textContent=error.message||'Không gửi được tin nhắn. Vui lòng thử lại.';
+                errorBox.style.display='block';
+            });
     });
     refresh();setInterval(refresh,2500);
 })();

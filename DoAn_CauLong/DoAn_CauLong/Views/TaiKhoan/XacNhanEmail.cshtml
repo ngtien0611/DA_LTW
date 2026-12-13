@@ -1,0 +1,44 @@
+@{
+    ViewBag.Title = "Xác nhận email";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<section class="card mx-auto my-5 p-4 shadow-sm" style="max-width:480px">
+    <h2 class="h4">Xác nhận email</h2>
+    <p>Nhập mã 6 chữ số đã gửi đến <strong class="text-break">@ViewBag.Email</strong>. Mã có hiệu lực 5 phút.</p>
+    @if (TempData["CodeSent"] != null)
+    {
+        <p class="text-success" role="status">@TempData["CodeSent"]</p>
+    }
+    @Html.ValidationSummary(false, "", new { @class = "text-danger" })
+    @using (Html.BeginForm("XacNhanEmail", "TaiKhoan", FormMethod.Post))
+    {
+        @Html.AntiForgeryToken()
+        <label for="maOTP">Mã xác nhận</label>
+        <input type="text" inputmode="numeric" autocomplete="one-time-code" id="maOTP" name="maOTP"
+               class="form-control mw-100 my-2 text-center fs-4" style="letter-spacing:.35em"
+               maxlength="6" pattern="[0-9]{6}" required autofocus />
+        <button type="submit" class="btn btn-success w-100">Xác nhận và đăng nhập</button>
+    }
+    <div class="d-flex flex-wrap justify-content-between align-items-center mt-3">
+        @using (Html.BeginForm("GuiLaiMa", "TaiKhoan", FormMethod.Post))
+        {
+            @Html.AntiForgeryToken()
+            <button class="btn btn-link p-0" id="resendOtp" data-wait="@ViewBag.WaitSeconds">Gửi lại mã</button>
+        }
+        @Html.ActionLink("Đổi email", "DangKy")
+    </div>
+    <small class="text-muted mt-3">Nếu chưa nhận được mã, hãy kiểm tra thư rác.</small>
+</section>
+<script>
+(function () {
+    const button = document.getElementById('resendOtp');
+    const end = Date.now() + Number(button.dataset.wait) * 1000;
+    function refresh() {
+        const left = Math.ceil((end - Date.now()) / 1000);
+        button.disabled = left > 0;
+        button.textContent = left > 0 ? 'Gửi lại mã (' + left + 's)' : 'Gửi lại mã';
+        if (left > 0) setTimeout(refresh, 1000);
+    }
+    refresh();
+})();
+</script>

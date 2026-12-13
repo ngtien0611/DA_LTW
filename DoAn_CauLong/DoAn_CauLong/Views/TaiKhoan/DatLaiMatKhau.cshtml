@@ -1,0 +1,17 @@
+@{ Layout = "~/Views/Shared/_Layout.cshtml"; }
+<section class="card mx-auto my-5 p-4 shadow-sm" style="max-width:480px">
+    <h2 class="h4">Đặt lại mật khẩu</h2>
+    @if (ViewBag.Token == null)
+    {
+        <p>Liên kết không hợp lệ, đã được sử dụng hoặc đã hết hạn.</p>
+        @Html.ActionLink("Yêu cầu liên kết mới", "QuenMatKhau")
+    }
+    else
+    {
+        using (Html.BeginForm("DatLaiMatKhau", "TaiKhoan", FormMethod.Post))
+        {
+            <input type="hidden" name="token" value="@ViewBag.Token" />
+            @Html.Partial("_NewPassword")
+        }
+    }
+</section>

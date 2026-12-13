@@ -5,21 +5,16 @@ namespace DoAn_CauLong.ViewModels
 {
     public class AdminDashboardViewModel
     {
-        // Tổng doanh thu năm hiện tại
         public decimal TongDoanhThuNam { get; set; } = 0;
         public int SoLuongDonNam { get; set; } = 0;
         public int Nam { get; set; } = DateTime.Now.Year;
 
-        // Doanh thu theo quý
         public List<DoanhThuQuyViewModel> DoanhThuQuy { get; set; } = new List<DoanhThuQuyViewModel>();
 
-        // Doanh thu theo năm
         public List<DoanhThuNamViewModel> DoanhThuNam { get; set; } = new List<DoanhThuNamViewModel>();
 
-        // Doanh thu theo tháng
         public List<DoanhThuThangViewModel> DoanhThuThang { get; set; } = new List<DoanhThuThangViewModel>();
 
-        // Sản phẩm bán chạy
         public List<SanPhamBanChayViewModel> SanPhamBanChay { get; set; } = new List<SanPhamBanChayViewModel>();
     }
 

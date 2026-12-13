@@ -12,6 +12,7 @@
 ## Cài đặt và chạy
 
 1. Clone repository, mở `DoAn_CauLong/DoAn_CauLong.sln` bằng Visual Studio.
-2. **Chỉ trên database mới hoặc khi chấp nhận làm mới toàn bộ dữ liệu**, mở SSMS và chạy một lần file `QLDN_CauLong.sql`. File này tạo database `QLDN_CAULONG`, các bảng, stored procedure, dữ liệu mẫu, dữ liệu phụ kiện, địa chỉ giao hàng, chat, đánh giá theo đơn và trạng thái tài khoản/sản phẩm.
+2. **Chỉ trên database mới hoặc khi chấp nhận làm mới toàn bộ dữ liệu**, mở SSMS và chạy một lần file `QLDN_CauLong.sql`. Đây là script SQL duy nhất để khởi tạo đồ án. Script tạo database `QLDN_CAULONG`, bảng, stored procedure, trigger, dữ liệu mẫu, phụ kiện, địa chỉ giao hàng, chat, đánh giá theo đơn, trạng thái tài khoản/sản phẩm và các cột phục vụ ẩn lịch sử chat.
 3. Mở `DoAn_CauLong/DoAn_CauLong/Web.config`, sửa connection string `QLDN_CAULONGEntities` để `data source` trỏ tới SQL Server trên máy của bạn. Giữ `initial catalog=QLDN_CAULONG`; nếu dùng SQL Authentication, cập nhật phần xác thực tương ứng.
 4. Trong Visual Studio, khôi phục NuGet packages nếu được yêu cầu, chọn **IIS Express**, rồi nhấn **F5**.
+

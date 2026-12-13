@@ -12,10 +12,10 @@ namespace DoAn_CauLong.Controllers
     {
         private readonly QLDN_CAULONGEntities data = new QLDN_CAULONGEntities();
 
-        private int? GetMaKhachHangFromTaiKhoan(int maTaiKhoan)
+        private int? LayMaKhachHangTuTaiKhoan(int maTaiKhoan)
         {
-            var customer = data.KhachHangs.FirstOrDefault(kh => kh.MaTaiKhoan == maTaiKhoan);
-            return customer?.MaKhachHang;
+            var khachHang = data.KhachHangs.FirstOrDefault(kh => kh.MaTaiKhoan == maTaiKhoan);
+            return khachHang?.MaKhachHang;
         }
 
         private bool DonHangDuDieuKien(int maDonHang, int maKhachHang, int maSanPham)
@@ -42,7 +42,7 @@ namespace DoAn_CauLong.Controllers
         {
             if (Session["MaTaiKhoan"] == null) return RedirectToAction("DangNhap", "TaiKhoan");
             int maTaiKhoan = (int)Session["MaTaiKhoan"];
-            int? maKhachHang = GetMaKhachHangFromTaiKhoan(maTaiKhoan);
+            int? maKhachHang = LayMaKhachHangTuTaiKhoan(maTaiKhoan);
             if (!maKhachHang.HasValue || !DonHangDuDieuKien(maDH, maKhachHang.Value, maSP))
             {
                 TempData["Error"] = "Đơn hàng không hợp lệ để đánh giá sản phẩm này.";
@@ -64,7 +64,7 @@ namespace DoAn_CauLong.Controllers
         public ActionResult SubmitReview(int maSP, int maDH, int danhGia, string noiDung)
         {
             if (Session["MaTaiKhoan"] == null) return RedirectToAction("DangNhap", "TaiKhoan");
-            int? maKhachHang = GetMaKhachHangFromTaiKhoan((int)Session["MaTaiKhoan"]);
+            int? maKhachHang = LayMaKhachHangTuTaiKhoan((int)Session["MaTaiKhoan"]);
             if (!maKhachHang.HasValue || !DonHangDuDieuKien(maDH, maKhachHang.Value, maSP))
             {
                 TempData["Error"] = "Đơn hàng không hợp lệ để đánh giá sản phẩm này.";

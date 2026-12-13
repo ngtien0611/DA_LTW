@@ -1,7 +1,6 @@
 ﻿using DoAn_CauLong.Models;
 using System;
 using System.Collections.Generic;
-using System.Data.SqlClient;
 using System.Linq;
 using System.Reflection;
 using System.Web;
@@ -9,7 +8,7 @@ using System.Web.Mvc;
 
 namespace DoAn_CauLong.Controllers
 {
-    public class TaiKhoanController : Controller
+    public partial class TaiKhoanController : Controller
     {
         QLDN_CAULONGEntities data = new QLDN_CAULONGEntities();
 
@@ -28,17 +27,19 @@ namespace DoAn_CauLong.Controllers
             if (ModelState.IsValid)
             {
                 // Chi tai khoan chua bi khoa moi duoc dang nhap.
-                var user = data.TaiKhoans.SqlQuery(
-                    "SELECT MaTaiKhoan, TenDangNhap, MatKhau, Email, MaQuyen, NgayTao FROM dbo.TaiKhoan WHERE TenDangNhap = @p0 AND MatKhau = @p1 AND ISNULL(TrangThai, 0) = 0",
-                    TenDangNhap, MatKhau).FirstOrDefault();
+                var taiKhoan = data.TaiKhoans.SqlQuery(
+                    "SELECT MaTaiKhoan, TenDangNhap, MatKhau, Email, MaQuyen, NgayTao FROM dbo.TaiKhoan WHERE TenDangNhap = @p0 AND ISNULL(TrangThai, 0) = 0 AND EmailDaXacNhan=1",
+                    TenDangNhap ?? "").FirstOrDefault();
 
-                if (user != null)
+                if (taiKhoan != null && PasswordHash.Verify(MatKhau, taiKhoan.MatKhau))
                 {
-                    Session["MaTaiKhoan"] = user.MaTaiKhoan;
-                    Session["TenDangNhap"] = user.TenDangNhap;
-                    Session["MaQuyen"] = user.MaQuyen;
+                    Session.Clear();
+                    Session["PasswordVersion"] = taiKhoan.MatKhau;
+                    Session["MaTaiKhoan"] = taiKhoan.MaTaiKhoan;
+                    Session["TenDangNhap"] = taiKhoan.TenDangNhap;
+                    Session["MaQuyen"] = taiKhoan.MaQuyen;
 
-                    var khachHang = data.KhachHangs.FirstOrDefault(k => k.MaTaiKhoan == user.MaTaiKhoan);
+                    var khachHang = data.KhachHangs.FirstOrDefault(k => k.MaTaiKhoan == taiKhoan.MaTaiKhoan);
 
                     if (khachHang != null && !string.IsNullOrEmpty(khachHang.HoTen))
                     {
@@ -47,19 +48,19 @@ namespace DoAn_CauLong.Controllers
                     }
                     else
                     {
-                        Session["HoTen"] = user.TenDangNhap;
+                        Session["HoTen"] = taiKhoan.TenDangNhap;
                     }
 
                     
-                    int cartCount = 0;
+                    int soLuongGioHang = 0;
                     if (khachHang != null)
                     {
                         // Đếm tổng số lượng sản phẩm trong giỏ của khách hàng
-                        cartCount = data.GioHangs
+                        soLuongGioHang = data.GioHangs
                 .Where(g => g.MaKhachHang == khachHang.MaKhachHang && !g.ChiTietSanPham.SanPham.TrangThai)
                 .Sum(g => (int?)g.SoLuong) ?? 0;
                     }
-                    Session["GioHangCount"] = cartCount;
+                    Session["GioHangCount"] = soLuongGioHang;
 
 
                  
@@ -95,69 +96,53 @@ namespace DoAn_CauLong.Controllers
         {
             if (ModelState.IsValid)
             {
-                if (MatKhau != XacNhanMatKhau)
+                if (string.IsNullOrWhiteSpace(MatKhau) || MatKhau != XacNhanMatKhau)
                 {
                     ModelState.AddModelError("", "Xác nhận mật khẩu không khớp.");
                     return View();
                 }
 
-                // (Code kiểm tra Email và TenDangNhap của bạn đã tốt)
+                Email = Email?.Trim();
+                TenDangNhap = TenDangNhap?.Trim();
+                HoTen = HoTen?.Trim();
+                if (string.IsNullOrWhiteSpace(HoTen) || HoTen.Length > 100 ||
+                    string.IsNullOrWhiteSpace(TenDangNhap) || TenDangNhap.Length > 50 ||
+                    Email?.Length > 100)
+                {
+                    ModelState.AddModelError("", "Kiểm tra lại họ tên, tên đăng nhập và email.");
+                    return View();
+                }
+                if (string.IsNullOrWhiteSpace(Email) || !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(Email))
+                {
+                    ModelState.AddModelError("", "Email không hợp lệ.");
+                    return View();
+                }
                 var emailLower = Email.ToLower();
-                var checkUser = data.TaiKhoans.Any(t => t.TenDangNhap == TenDangNhap);
-                var checkEmailTK = data.TaiKhoans.Any(t => t.Email != null && t.Email.ToLower() == emailLower);
-                var checkEmailKH = data.KhachHangs.Any(k => k.Email != null && k.Email.ToLower() == emailLower);
+                var trungTenDangNhap = data.TaiKhoans.Any(t => t.TenDangNhap == TenDangNhap);
+                var trungEmailTaiKhoan = data.TaiKhoans.Any(t => t.Email != null && t.Email.ToLower() == emailLower);
+                var trungEmailKhachHang = data.KhachHangs.Any(k => k.Email != null && k.Email.ToLower() == emailLower);
 
-                if (checkUser)
+                if (trungTenDangNhap)
                 {
                     ModelState.AddModelError("", "Tên đăng nhập đã tồn tại.");
                     return View();
                 }
-                if (checkEmailTK || checkEmailKH)
+                if (trungEmailTaiKhoan || trungEmailKhachHang)
                 {
                     ModelState.AddModelError("", "Email đã được sử dụng.");
                     return View();
                 }
 
-                try
+                var pending = new PendingRegistration
                 {
-                    data.Database.ExecuteSqlCommand("EXEC ThemTaiKhoanMoi @TenDangNhap, @MatKhau, @Email",
-                        new SqlParameter("@TenDangNhap", TenDangNhap),
-                        new SqlParameter("@MatKhau", MatKhau),
-                        new SqlParameter("@Email", Email)
-                    );
-
-                    var newUser = data.TaiKhoans.FirstOrDefault(t => t.TenDangNhap == TenDangNhap);
-                    if (newUser == null)
-                    {
-                        ModelState.AddModelError("", "Lỗi khi tạo tài khoản, vui lòng thử lại.");
-                        return View();
-                    }
-
-                    KhachHang newKhachHang = new KhachHang
-                    {
-                        HoTen = HoTen,
-                        Email = Email,
-                        MaTaiKhoan = newUser.MaTaiKhoan,
-                        NgayTao = DateTime.Now // Thêm NgayTao
-                    };
-                    data.KhachHangs.Add(newKhachHang);
-                    data.SaveChanges();
-
-                    // Tự động đăng nhập
-                    Session["MaTaiKhoan"] = newUser.MaTaiKhoan;
-                    Session["TenDangNhap"] = newUser.TenDangNhap;
-                    Session["MaQuyen"] = newUser.MaQuyen;
-                    Session["HoTen"] = newKhachHang.HoTen;
-
-                    // SỬA 5: Người dùng mới đăng ký, giỏ hàng = 0
-                    Session["GioHangCount"] = 0;
-
-                    return RedirectToAction("Index", "Home");
-                }
-                catch (Exception ex)
-                {
-                    ModelState.AddModelError("", "Đã xảy ra lỗi: " + ex.InnerException?.Message ?? ex.Message);
-                }
+                    Name = HoTen,
+                    Username = TenDangNhap,
+                    Email = Email,
+                    Password = PasswordHash.Create(MatKhau)
+                };
+                if (!GuiMaOTP(pending)) return View();
+                Session[RegistrationKey] = pending;
+                return RedirectToAction("XacNhanEmail");
             }
             return View();
         }
@@ -179,6 +164,7 @@ namespace DoAn_CauLong.Controllers
             base.Dispose(disposing);
         }
 
+        [CheckLogin]
         public ActionResult DoiMatKhau()
         {
             return View();
@@ -195,25 +181,18 @@ namespace DoAn_CauLong.Controllers
                 return View();
             }
 
-            string tenDangNhap = Session["TenDangNhap"].ToString();
-            int maTaiKhoan = (int)Session["MaTaiKhoan"];
-
-         
-            bool laMatKhauCuDung = data.Database
-                .SqlQuery<bool>("SELECT dbo.KiemTraDangNhap(@User, @Pass)",
-                    new SqlParameter("@User", tenDangNhap),
-                    new SqlParameter("@Pass", matKhauCu)
-                ).FirstOrDefault();
-
-   
-
-            if (laMatKhauCuDung)
+            var taiKhoan = LayTaiKhoanHoatDong((int)Session["MaTaiKhoan"]);
+            if (taiKhoan != null && PasswordHash.Verify(matKhauCu, taiKhoan.MatKhau))
             {
-                // Mật khẩu cũ đúng -> Cập nhật mật khẩu mới
-                var taiKhoan = data.TaiKhoans.Find(maTaiKhoan);
-                taiKhoan.MatKhau = matKhauMoi;
-                data.SaveChanges();
-
+                if (string.IsNullOrWhiteSpace(matKhauMoi) || matKhauMoi.Length < 8 || matKhauMoi.Length > 128)
+                {
+                    ModelState.AddModelError("", "Mật khẩu mới phải có 8–128 ký tự.");
+                    return View();
+                }
+                var hash = PasswordHash.Create(matKhauMoi);
+                if (data.Database.ExecuteSqlCommand("UPDATE TaiKhoan SET MatKhau=@p0 WHERE MaTaiKhoan=@p1 AND MatKhau=@p2 AND TrangThai=0",
+                    hash, taiKhoan.MaTaiKhoan, taiKhoan.MatKhau) != 1) return RedirectToAction("DangXuat");
+                Session["PasswordVersion"] = hash;
                 TempData["Success"] = "Đổi mật khẩu thành công!";
                 return RedirectToAction("Index", "Home");
             }

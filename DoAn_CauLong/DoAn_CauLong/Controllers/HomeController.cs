@@ -61,7 +61,7 @@ namespace DoAn_CauLong.Controllers
             // ----------------------------------------------------
 
             // 2. Lấy tất cả biến thể chi tiết (Màu, Size, Thông số vợt)
-            var variants = data.ChiTietSanPhams
+            var danhSachBienThe = data.ChiTietSanPhams
                 .Where(cts => cts.MaSanPham == id)
                 .Include(cts => cts.MauSac)
                 .Include(cts => cts.Size)
@@ -77,14 +77,14 @@ namespace DoAn_CauLong.Controllers
             double XepHangTrungBinh = (double)(TrungBinhDanhGia ?? 0.0m);
 
             // 4. Lấy danh sách phản hồi 
-            var reviews = data.PhanHois
+            var danhSachDanhGia = data.PhanHois
                 .Where(ph => ph.MaSanPham == id)
                 .OrderByDescending(ph => ph.NgayPhanHoi) 
                 .ToList();
 
             int? maLoaiSanPham = sanPham.MaLoai;
             int? maHangSanPham = sanPham.MaHang;
-            var relatedByCategory = maLoaiSanPham.HasValue
+            var sanPhamCungLoai = maLoaiSanPham.HasValue
                 ? data.SanPhams
                     .Where(sp => !sp.TrangThai && sp.MaSanPham != id && sp.MaLoai == maLoaiSanPham)
                     .Include(sp => sp.KhuyenMai)
@@ -98,24 +98,24 @@ namespace DoAn_CauLong.Controllers
             var viewModel = new ProductDetailViewModel
             {
                 SanPham = sanPham,
-                Variants = variants,
+                Variants = danhSachBienThe,
                 AverageRating = XepHangTrungBinh,
-                ReviewCount = reviews.Count, 
+                ReviewCount = danhSachDanhGia.Count,
 
                 // Lọc Màu và Size duy nhất (Sử dụng GroupBy theo ID để chính xác hơn Distinct object)
-                AvailableColors = variants.Where(v => v.MauSac != null)
+                AvailableColors = danhSachBienThe.Where(v => v.MauSac != null)
                                           .Select(v => v.MauSac)
                                           .GroupBy(m => m.MaMau).Select(g => g.FirstOrDefault()).ToList(),
 
-                AvailableSizes = variants.Where(v => v.Size != null)
+                AvailableSizes = danhSachBienThe.Where(v => v.Size != null)
                                          .Select(v => v.Size)
                                          .GroupBy(s => s.MaSize).Select(g => g.FirstOrDefault()).ToList(),
 
                 // Lấy thông số vợt (giả sử các biến thể có cùng thông số, lấy cái đầu tiên)
-                ThongSoVot = variants.SelectMany(v => v.ThongSoVots).FirstOrDefault(),
+                ThongSoVot = danhSachBienThe.SelectMany(v => v.ThongSoVots).FirstOrDefault(),
 
-                Reviews = reviews,
-                RelatedByCategory = relatedByCategory
+                Reviews = danhSachDanhGia,
+                RelatedByCategory = sanPhamCungLoai
             };
 
             return View(viewModel);
@@ -130,7 +130,7 @@ namespace DoAn_CauLong.Controllers
             try
             {
                 // 1. Lấy MaKhachHang hiện tại từ Session
-                int maKhachHang = GetMaKhachHangFromSession();
+                int maKhachHang = LayMaKhachHangTuSession();
                 if (maKhachHang == -1)
                 {
                     TempData["Error"] = "Không tìm thấy thông tin khách hàng.";
@@ -138,22 +138,22 @@ namespace DoAn_CauLong.Controllers
                 }
 
                 // 2. Kiểm tra tồn kho
-                var productVariant = data.ChiTietSanPhams.Find(chiTietId);
-                if (productVariant == null || data.SanPhams.Any(sp => sp.MaSanPham == productVariant.MaSanPham && sp.TrangThai))
+                var bienThe = data.ChiTietSanPhams.Find(chiTietId);
+                if (bienThe == null || data.SanPhams.Any(sp => sp.MaSanPham == bienThe.MaSanPham && sp.TrangThai))
                 {
                     TempData["Error"] = "Sản phẩm không tồn tại hoặc đã ngừng kinh doanh.";
                     return Redirect(Request.UrlReferrer?.ToString() ?? Url.Action("Index"));
                 }
 
                 // 3. Tìm xem mục hàng đã có trong DB chưa
-                var existingCartItem = data.GioHangs
+                var dongGioHangHienCo = data.GioHangs
                     .SingleOrDefault(g => g.MaKhachHang == maKhachHang && g.MaChiTietSanPham == chiTietId);
 
                 int soLuongMoi = 0;
-                if (existingCartItem != null)
+                if (dongGioHangHienCo != null)
                 {
                     // Nếu đã có: Cộng dồn số lượng
-                    soLuongMoi = (existingCartItem.SoLuong ?? 0) + quantity;
+                    soLuongMoi = (dongGioHangHienCo.SoLuong ?? 0) + quantity;
                 }
                 else
                 {
@@ -162,35 +162,35 @@ namespace DoAn_CauLong.Controllers
                 }
 
                 // 4. Kiểm tra tổng số lượng có vượt tồn kho không
-                if ((productVariant.SoLuongTon ?? 0) < soLuongMoi)
+                if ((bienThe.SoLuongTon ?? 0) < soLuongMoi)
                 {
                     TempData["Error"] = "Số lượng sản phẩm trong giỏ vượt quá tồn kho!";
                     return Redirect(Request.UrlReferrer?.ToString() ?? Url.Action("Index"));
                 }
 
                 // 5. Thêm mới hoặc Cập nhật
-                if (existingCartItem == null)
+                if (dongGioHangHienCo == null)
                 {
-                    var newCartItem = new GioHang
+                    var dongGioHangMoi = new GioHang
                     {
                         MaKhachHang = maKhachHang,
                         MaChiTietSanPham = chiTietId,
                         SoLuong = soLuongMoi,
                         NgayThem = DateTime.Now
                     };
-                    data.GioHangs.Add(newCartItem);
+                    data.GioHangs.Add(dongGioHangMoi);
                 }
                 else
                 {
-                    existingCartItem.SoLuong = soLuongMoi;
-                    existingCartItem.NgayThem = DateTime.Now;
-                    data.Entry(existingCartItem).State = EntityState.Modified;
+                    dongGioHangHienCo.SoLuong = soLuongMoi;
+                    dongGioHangHienCo.NgayThem = DateTime.Now;
+                    data.Entry(dongGioHangHienCo).State = EntityState.Modified;
                 }
 
                 data.SaveChanges();
 
                 // 6. Cập nhật lại Session["GioHangCount"]
-                UpdateCartCountInSession(maKhachHang);
+                CapNhatSoLuongGioHangTrongSession(maKhachHang);
 
                 TempData["Message"] = "Thêm vào giỏ hàng thành công!";
             }
@@ -206,16 +206,16 @@ namespace DoAn_CauLong.Controllers
         [HttpPost, CheckLogin, ValidateAntiForgeryToken]
         public ActionResult BuyNow(int chiTietId, int quantity)
         {
-            var variant = data.ChiTietSanPhams.Include(c => c.SanPham).FirstOrDefault(c => c.MaChiTiet == chiTietId);
-            if (variant == null || variant.SanPham == null || variant.SanPham.TrangThai || quantity < 1 || quantity > (variant.SoLuongTon ?? 0))
+            var bienThe = data.ChiTietSanPhams.Include(c => c.SanPham).FirstOrDefault(c => c.MaChiTiet == chiTietId);
+            if (bienThe == null || bienThe.SanPham == null || bienThe.SanPham.TrangThai || quantity < 1 || quantity > (bienThe.SoLuongTon ?? 0))
             {
                 TempData["Error"] = "Sản phẩm không tồn tại hoặc không đủ số lượng.";
-                return RedirectToAction("ChiTietSanPham", new { id = variant?.MaSanPham ?? 0 });
+                return RedirectToAction("ChiTietSanPham", new { id = bienThe?.MaSanPham ?? 0 });
             }
             Session["BuyNowItem"] = new DoAn_CauLong.ViewModels.CartItemViewModel
             {
-                MaChiTietSanPham = chiTietId, SoLuong = quantity, TenSanPham = variant.SanPham.TenSanPham,
-                GiaBan = variant.GiaBan ?? variant.SanPham.GiaGoc ?? 0, HinhAnh = variant.HinhAnh ?? variant.SanPham.HinhAnhDaiDien
+                MaChiTietSanPham = chiTietId, SoLuong = quantity, TenSanPham = bienThe.SanPham.TenSanPham,
+                GiaBan = bienThe.GiaBan ?? bienThe.SanPham.GiaGoc ?? 0, HinhAnh = bienThe.HinhAnh ?? bienThe.SanPham.HinhAnhDaiDien
             };
             return RedirectToAction("Checkout", "DonHang");
         }
@@ -224,7 +224,7 @@ namespace DoAn_CauLong.Controllers
         [CheckLogin]
         public ActionResult ViewCart()
         {
-            int maKhachHang = GetMaKhachHangFromSession();
+            int maKhachHang = LayMaKhachHangTuSession();
             if (maKhachHang == -1)
             {
                 TempData["Error"] = "Không tìm thấy thông tin khách hàng.";
@@ -232,7 +232,7 @@ namespace DoAn_CauLong.Controllers
             }
 
             // 1. Lấy dữ liệu thô từ Database
-            var cartItems = data.GioHangs
+            var cacDongGioHang = data.GioHangs
                 .Include(g => g.ChiTietSanPham)
                 .Include(g => g.ChiTietSanPham.SanPham)
                 .Include(g => g.ChiTietSanPham.SanPham.KhuyenMai) // Dòng này cực kỳ quan trọng
@@ -244,7 +244,7 @@ namespace DoAn_CauLong.Controllers
 
             var cartViewModels = new List<CartItemViewModel>();
 
-            foreach (var item in cartItems)
+            foreach (var item in cacDongGioHang)
             {
                 // --- FIX: Tải thủ công Khuyến Mãi nếu Include thất bại (Phòng hờ) ---
                 if (item.ChiTietSanPham.SanPham.KhuyenMai == null && item.ChiTietSanPham.SanPham.MaKhuyenMai != null)
@@ -282,7 +282,7 @@ namespace DoAn_CauLong.Controllers
         [ValidateAntiForgeryToken]
         public ActionResult UpdateCartQuantity(int maGioHang, int soLuong)
         {
-            int maKhachHang = GetMaKhachHangFromSession();
+            int maKhachHang = LayMaKhachHangTuSession();
             if (maKhachHang == -1)
             {
                 return Json(new { success = false, message = "Vui lòng đăng nhập lại." });
@@ -293,36 +293,36 @@ namespace DoAn_CauLong.Controllers
                 return Json(new { success = false, message = "Số lượng phải ít nhất là 1." });
             }
 
-            var cartItem = data.GioHangs
+            var dongGioHang = data.GioHangs
                 .Include(g => g.ChiTietSanPham)
                 .FirstOrDefault(g => g.MaGioHang == maGioHang && g.MaKhachHang == maKhachHang);
 
-            if (cartItem == null || cartItem.ChiTietSanPham == null)
+            if (dongGioHang == null || dongGioHang.ChiTietSanPham == null)
             {
                 return Json(new { success = false, message = "Không tìm thấy sản phẩm trong giỏ hàng." });
             }
 
-            int tonKho = cartItem.ChiTietSanPham.SoLuongTon ?? 0;
+            int tonKho = dongGioHang.ChiTietSanPham.SoLuongTon ?? 0;
             if (soLuong > tonKho)
             {
                 return Json(new
                 {
                     success = false,
-                    soLuong = cartItem.SoLuong ?? 1,
+                    soLuong = dongGioHang.SoLuong ?? 1,
                     message = "Số lượng vượt quá tồn kho (còn " + tonKho + " sản phẩm)."
                 });
             }
 
-            cartItem.SoLuong = soLuong;
+            dongGioHang.SoLuong = soLuong;
             data.SaveChanges();
-            UpdateCartCountInSession(maKhachHang);
+            CapNhatSoLuongGioHangTrongSession(maKhachHang);
 
-            decimal giaBan = TinhGiaBanThucTe(cartItem.ChiTietSanPham);
-            var items = data.GioHangs
+            decimal giaBan = TinhGiaBanThucTe(dongGioHang.ChiTietSanPham);
+            var cacDongGioHang = data.GioHangs
                 .Include(g => g.ChiTietSanPham)
                 .Where(g => g.MaKhachHang == maKhachHang)
                 .ToList();
-            decimal tongTien = items.Sum(g =>
+            decimal tongTien = cacDongGioHang.Sum(g =>
                 TinhGiaBanThucTe(g.ChiTietSanPham) * (g.SoLuong ?? 0));
 
             var culture = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
@@ -338,7 +338,7 @@ namespace DoAn_CauLong.Controllers
 
     
         // Hàm này lấy MaKhachHang dựa trên MaTaiKhoan trong Session
-        private int GetMaKhachHangFromSession()
+        private int LayMaKhachHangTuSession()
         {
             if (Session["MaTaiKhoan"] != null)
             {
@@ -353,13 +353,13 @@ namespace DoAn_CauLong.Controllers
         }
 
         // Hàm này cập nhật số lượng trong Session
-        private void UpdateCartCountInSession(int maKhachHang)
+        private void CapNhatSoLuongGioHangTrongSession(int maKhachHang)
         {
-            int totalItems = data.GioHangs
+            int soLuongGioHang = data.GioHangs
                          .Where(g => g.MaKhachHang == maKhachHang && !g.ChiTietSanPham.SanPham.TrangThai)
                          .Sum(g => (int?)g.SoLuong) ?? 0;
 
-            Session["GioHangCount"] = totalItems;
+            Session["GioHangCount"] = soLuongGioHang;
         }
 
        
@@ -376,21 +376,21 @@ namespace DoAn_CauLong.Controllers
         {
             try
             {
-                int maKhachHang = GetMaKhachHangFromSession();
+                int maKhachHang = LayMaKhachHangTuSession();
                 if (maKhachHang == -1)
                 {
                     return new HttpStatusCodeResult(System.Net.HttpStatusCode.Unauthorized);
                 }
 
                 // Chỉ xóa mục thuộc giỏ của khách đang đăng nhập.
-                var cartItem = data.GioHangs.SingleOrDefault(g =>
+                var dongGioHang = data.GioHangs.SingleOrDefault(g =>
                     g.MaGioHang == maGioHang && g.MaKhachHang == maKhachHang);
 
-                if (cartItem != null)
+                if (dongGioHang != null)
                 {
-                    data.GioHangs.Remove(cartItem);
+                    data.GioHangs.Remove(dongGioHang);
                     data.SaveChanges();
-                    UpdateCartCountInSession(maKhachHang);
+                    CapNhatSoLuongGioHangTrongSession(maKhachHang);
                 }
             }
             catch (Exception ex)

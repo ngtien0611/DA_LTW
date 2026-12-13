@@ -18,7 +18,6 @@ namespace DoAn_CauLong.Controllers
         QLDN_CAULONGEntities data = new QLDN_CAULONGEntities();
         public ActionResult Index()
         {
-            // Tai khoan co TrangThai = 1 van duoc giu trong DB de bao toan du lieu lien quan.
             var maTaiKhoanHoatDong = data.Database
                 .SqlQuery<int>("SELECT MaTaiKhoan FROM dbo.TaiKhoan WHERE ISNULL(TrangThai, 0) = 0")
                 .ToList();
@@ -41,7 +40,7 @@ namespace DoAn_CauLong.Controllers
         {
             ViewBag.MaQuyen = new SelectList(data.PhanQuyens, "MaQuyen", "TenQuyen", model.MaQuyen);
 
-            if (string.IsNullOrEmpty(model.MatKhau))
+            if (string.IsNullOrWhiteSpace(model.MatKhau))
             {
                 ModelState.AddModelError("MatKhau", "Mật khẩu không được để trống khi tạo mới.");
             }
@@ -63,23 +62,23 @@ namespace DoAn_CauLong.Controllers
                 {
                     try
                     {
-                        TaiKhoan newTk = new TaiKhoan();
-                        newTk.TenDangNhap = model.TenDangNhap;
-                        newTk.MatKhau = model.MatKhau;
-                        newTk.Email = model.Email;
-                        newTk.MaQuyen = model.MaQuyen;
-                        newTk.NgayTao = DateTime.Now;
-                        data.TaiKhoans.Add(newTk);
+                        TaiKhoan taiKhoanMoi = new TaiKhoan();
+                        taiKhoanMoi.TenDangNhap = model.TenDangNhap;
+                        taiKhoanMoi.MatKhau = PasswordHash.Create(model.MatKhau);
+                        taiKhoanMoi.Email = model.Email;
+                        taiKhoanMoi.MaQuyen = model.MaQuyen;
+                        taiKhoanMoi.NgayTao = DateTime.Now;
+                        data.TaiKhoans.Add(taiKhoanMoi);
                         data.SaveChanges();
 
-                        KhachHang newKh = new KhachHang();
-                        newKh.HoTen = model.HoTen;
-                        newKh.Email = model.Email;
-                        newKh.SoDienThoai = model.SoDienThoai;
-                        newKh.DiaChi = model.DiaChi;
-                        newKh.MaTaiKhoan = newTk.MaTaiKhoan;
-                        newKh.NgayTao = DateTime.Now;
-                        data.KhachHangs.Add(newKh);
+                        KhachHang khachHangMoi = new KhachHang();
+                        khachHangMoi.HoTen = model.HoTen;
+                        khachHangMoi.Email = model.Email;
+                        khachHangMoi.SoDienThoai = model.SoDienThoai;
+                        khachHangMoi.DiaChi = model.DiaChi;
+                        khachHangMoi.MaTaiKhoan = taiKhoanMoi.MaTaiKhoan;
+                        khachHangMoi.NgayTao = DateTime.Now;
+                        data.KhachHangs.Add(khachHangMoi);
                         data.SaveChanges();
 
                         transaction.Commit();
@@ -98,7 +97,8 @@ namespace DoAn_CauLong.Controllers
         // GET: QuanLyTaiKhoan/Edit/5
         public ActionResult Edit(int id)
         {
-            var taiKhoan = data.TaiKhoans.Find(id);
+            var taiKhoan = data.TaiKhoans.SqlQuery(
+                "SELECT * FROM dbo.TaiKhoan WHERE MaTaiKhoan=@p0 AND TrangThai=0", id).SingleOrDefault();
             if (taiKhoan == null)
             {
                 return HttpNotFound();
@@ -112,10 +112,6 @@ namespace DoAn_CauLong.Controllers
             viewModel.Email = taiKhoan.Email;
             
             viewModel.MaQuyen = taiKhoan.MaQuyen ?? data.PhanQuyens.OrderBy(p => p.MaQuyen).Select(p => p.MaQuyen).FirstOrDefault();
-
-            
-            viewModel.MatKhau = taiKhoan.MatKhau;
-            
 
             if (khachHang != null)
             {
@@ -147,21 +143,23 @@ namespace DoAn_CauLong.Controllers
                 {
                     try
                     {
-                        var tkToUpdate = data.TaiKhoans.Find(model.MaTaiKhoan);
-                        tkToUpdate.Email = model.Email;
-                        tkToUpdate.MaQuyen = model.MaQuyen;
+                        // A form opened before deletion must not restore personal data.
+                        var taiKhoanCanSua = data.TaiKhoans.SqlQuery(
+                            "SELECT * FROM dbo.TaiKhoan WITH (UPDLOCK) WHERE MaTaiKhoan=@p0 AND TrangThai=0",
+                            model.MaTaiKhoan).SingleOrDefault();
+                        if (taiKhoanCanSua == null) return HttpNotFound();
+                        if (taiKhoanCanSua.MaQuyen == 1 && (taiKhoanCanSua.Email != model.Email || model.MaQuyen != 1))
+                            return new HttpStatusCodeResult(403);
+                        taiKhoanCanSua.Email = model.Email;
+                        taiKhoanCanSua.MaQuyen = model.MaQuyen;
 
-                       
-                        tkToUpdate.MatKhau = model.MatKhau;
-                        
-
-                        var khToUpdate = data.KhachHangs.FirstOrDefault(k => k.MaTaiKhoan == model.MaTaiKhoan);
-                        if (khToUpdate != null)
+                        var khachHangCanSua = data.KhachHangs.FirstOrDefault(k => k.MaTaiKhoan == model.MaTaiKhoan);
+                        if (khachHangCanSua != null)
                         {
-                            khToUpdate.HoTen = model.HoTen;
-                            khToUpdate.Email = model.Email;
-                            khToUpdate.SoDienThoai = model.SoDienThoai;
-                            khToUpdate.DiaChi = model.DiaChi;
+                            khachHangCanSua.HoTen = model.HoTen;
+                            khachHangCanSua.Email = model.Email;
+                            khachHangCanSua.SoDienThoai = model.SoDienThoai;
+                            khachHangCanSua.DiaChi = model.DiaChi;
                         }
 
                         data.SaveChanges();
@@ -183,6 +181,7 @@ namespace DoAn_CauLong.Controllers
         // GET: QuanLyTaiKhoan/XacNhanXoa/5
         public ActionResult Delete(int id)
         {
+            if (id == (int)Session["MaTaiKhoan"]) return new HttpStatusCodeResult(403);
             bool taiKhoanDangHoatDong = data.Database
                 .SqlQuery<int>("SELECT COUNT(1) FROM dbo.TaiKhoan WHERE MaTaiKhoan = @p0 AND ISNULL(TrangThai, 0) = 0", id)
                 .FirstOrDefault() > 0;
@@ -205,28 +204,83 @@ namespace DoAn_CauLong.Controllers
         [ValidateAntiForgeryToken]
         public ActionResult XacNhanXoa(int id)
         {
+            if (id == (int)Session["MaTaiKhoan"]) return new HttpStatusCodeResult(403);
+
             try
             {
-                // Khoa tai khoan thay vi xoa KhachHang/TaiKhoan, giu nguyen don hang,
-                // gio hang, danh gia, tin nhan va dia chi giao hang.
-                int affected = data.Database.ExecuteSqlCommand(
-                    "UPDATE dbo.TaiKhoan SET TrangThai = 1 WHERE MaTaiKhoan = @p0 AND ISNULL(TrangThai, 0) = 0",
-                    id);
+                var disabledPassword = PasswordHash.Create(Guid.NewGuid().ToString("N"));
+                using (var tx = data.Database.BeginTransaction())
+                {
+                    int soDongCapNhat = data.Database.ExecuteSqlCommand(@"
+                        UPDATE dbo.TaiKhoan
+                        SET TrangThai = 1, EmailDaXacNhan = 0, Email = NULL,
+                            TenDangNhap = @p1, MatKhau = @p2
+                        WHERE MaTaiKhoan = @p0 AND TrangThai = 0",
+                        id, "deleted_" + Guid.NewGuid().ToString("N"), disabledPassword);
 
-                if (affected == 0)
-                {
-                    TempData["Error"] = "Tài khoản không tồn tại hoặc đã được ẩn trước đó.";
+                    if (soDongCapNhat != 1)
+                    {
+                        TempData["Error"] = "Tài khoản không tồn tại hoặc đã bị ẩn.";
+                        return RedirectToAction("Index");
+                    }
+
+                    // Keep both keys for invoices, order history, reviews and messages.
+                    data.Database.ExecuteSqlCommand(@"
+                        UPDATE dbo.KhachHang
+                        SET HoTen = N'Khách hàng đã xóa', Email = NULL,
+                            SoDienThoai = NULL, DiaChi = NULL
+                        WHERE MaTaiKhoan = @p0;
+
+                        DELETE g FROM dbo.GioHang AS g
+                        JOIN dbo.KhachHang AS k ON k.MaKhachHang = g.MaKhachHang
+                        WHERE k.MaTaiKhoan = @p0;
+
+                        DELETE a FROM dbo.DiaChiGiaoHang AS a
+                        JOIN dbo.KhachHang AS k ON k.MaKhachHang = a.MaKhachHang
+                        WHERE k.MaTaiKhoan = @p0;", id);
+                    tx.Commit();
                 }
-                else
-                {
-                    TempData["Message"] = "Đã xóa tài khoản khỏi hệ thống. Dữ liệu liên quan được giữ nguyên.";
-                }
+                TempData["Message"] = "Đã xóa tài khoản. Lịch sử đơn hàng được giữ nguyên.";
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Lỗi khi xóa tài khoản: " + ex.Message;
+                System.Diagnostics.Trace.TraceError("Account deletion failed: " + ex.GetType().Name);
+                TempData["Error"] = "Không thể xóa tài khoản. Vui lòng thử lại.";
             }
 
+            return RedirectToAction("Index");
+        }
+
+        private TaiKhoan LayTaiKhoanChoPhepDatLaiMatKhau(int id)
+        {
+            return data.TaiKhoans.SqlQuery("SELECT * FROM TaiKhoan WHERE MaTaiKhoan=@p0 AND TrangThai=0 AND MaQuyen IN (2,3)", id).SingleOrDefault();
+        }
+
+        [HttpGet]
+        public ActionResult DatLaiMatKhau(int id)
+        {
+            var taiKhoanCanDatLai = LayTaiKhoanChoPhepDatLaiMatKhau(id);
+            if (taiKhoanCanDatLai == null) return HttpNotFound();
+            ViewBag.Target = taiKhoanCanDatLai.TenDangNhap;
+            return View();
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public ActionResult DatLaiMatKhau(int id, string matKhauMoi, string xacNhanMoi)
+        {
+            var taiKhoanCanDatLai = LayTaiKhoanChoPhepDatLaiMatKhau(id);
+            if (taiKhoanCanDatLai == null) return HttpNotFound();
+            if (string.IsNullOrWhiteSpace(matKhauMoi) || matKhauMoi.Length < 8 || matKhauMoi.Length > 128 ||
+                matKhauMoi != xacNhanMoi)
+            {
+                ViewBag.Target = taiKhoanCanDatLai.TenDangNhap;
+                ModelState.AddModelError("", "Mật khẩu phải có 8–128 ký tự và hai lần nhập phải trùng nhau.");
+                return View();
+            }
+            if (data.Database.ExecuteSqlCommand(@"UPDATE TaiKhoan SET MatKhau=@p0 WHERE MaTaiKhoan=@p1
+                AND TrangThai=0 AND MaQuyen IN (2,3) AND MatKhau=@p2",
+                PasswordHash.Create(matKhauMoi), id, taiKhoanCanDatLai.MatKhau) != 1) return HttpNotFound();
+            TempData["Message"] = "Đã đặt lại mật khẩu cho " + taiKhoanCanDatLai.TenDangNhap;
             return RedirectToAction("Index");
         }
 

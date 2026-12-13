@@ -2,7 +2,12 @@
 
 @{
     Layout = "~/Views/Shared/_Layout.cshtml";
-    var promotions = ViewBag.Promotions as List<DoAn_CauLong.Models.KhuyenMai> ?? new List<DoAn_CauLong.Models.KhuyenMai>();
+    var now = DateTime.Now;
+    var tomorrow = now.Date.AddDays(1);
+    var promotions = (ViewBag.Promotions as List<DoAn_CauLong.Models.KhuyenMai> ?? new List<DoAn_CauLong.Models.KhuyenMai>())
+        .Where(k => (!k.NgayBatDau.HasValue || k.NgayBatDau <= now)
+                 && (!k.NgayKetThuc.HasValue || k.NgayKetThuc >= now.Date))
+        .ToList();
     var promoProducts = ViewBag.PromoProducts as Dictionary<int, List<DoAn_CauLong.Models.SanPham>> ?? new Dictionary<int, List<DoAn_CauLong.Models.SanPham>>();
 }
 
@@ -144,14 +149,6 @@
     {
         foreach (var km in promotions)
         {
-            // 1. Kiểm tra ngày hết hạn của chương trình (Logic hiển thị)
-            DateTime now = DateTime.Now;
-            DateTime? end = km.NgayKetThuc;
-            if (end.HasValue && end.Value.TimeOfDay == TimeSpan.Zero) { end = end.Value.Date.AddDays(1).AddTicks(-1); }
-
-            // Nếu hết hạn thì bỏ qua không hiển thị section này
-            if (km.NgayBatDau > now || (end.HasValue && end.Value < now)) { continue; }
-
             var products = promoProducts.ContainsKey(km.MaKhuyenMai) ? promoProducts[km.MaKhuyenMai] : new List<DoAn_CauLong.Models.SanPham>();
 
             <section class="promo-section" id="promo-@km.MaKhuyenMai">
@@ -244,3 +241,16 @@
         }
     }
 </div>
+<script>
+    // Cập nhật danh sách khi sang ngày mới theo giờ máy chủ.
+    (function () {
+        var delay = @((int)Math.Ceiling((tomorrow - now).TotalMilliseconds));
+        var nextDay = Date.now() + delay;
+        function refreshIfNeeded() {
+            if (Date.now() >= nextDay) window.location.reload();
+        }
+        window.setTimeout(function () { window.location.reload(); }, delay);
+        window.addEventListener('pageshow', refreshIfNeeded);
+        document.addEventListener('visibilitychange', refreshIfNeeded);
+    })();
+</script>

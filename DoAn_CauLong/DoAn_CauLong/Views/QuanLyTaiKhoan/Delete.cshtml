@@ -7,7 +7,13 @@
 <div class="container" style="padding: 20px;">
     <h2>@ViewBag.Title</h2>
     <h3 class="text-danger">Bạn có chắc chắn muốn xóa tài khoản này khỏi hệ thống?</h3>
-    <p>Tài khoản sẽ bị khóa, ẩn khỏi danh sách quản lý và không thể đăng nhập.</p>
+    <div class="alert alert-warning">
+        <strong>Không thể khôi phục thông tin hồ sơ sau khi xóa.</strong>
+        Tài khoản sẽ bị khóa và ẩn. Hệ thống sẽ xóa thông tin cá nhân trong hồ sơ,
+        giỏ hàng và sổ địa chỉ. Tên đăng nhập và email có thể dùng để đăng ký tài khoản mới.
+    </div>
+    <p>Đơn hàng, thông tin giao nhận trên từng đơn và nội dung tin nhắn vẫn được lưu.
+        Đánh giá sẽ hiển thị dưới tên “Khách hàng đã xóa”. Tài khoản mới không kế thừa lịch sử cũ.</p>
     <hr />
 
     <dl class="dl-horizontal">
