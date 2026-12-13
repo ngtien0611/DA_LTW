@@ -13,7 +13,7 @@ namespace DoAn_CauLong.ViewModels
         public int MaTaiKhoan { get; set; }
 
         [Display(Name = "Tên đăng nhập")]
-        public string TenDangNhap { get; set; } // Sẽ không cho sửa
+        public string TenDangNhap { get; set; } 
 
         [Required(ErrorMessage = "Email không được để trống")]
         [EmailAddress(ErrorMessage = "Email không hợp lệ")]

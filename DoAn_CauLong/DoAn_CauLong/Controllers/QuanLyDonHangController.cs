@@ -66,20 +66,20 @@ namespace DoAn_CauLong.Controllers
        
         public ActionResult Details(int id) 
         {
-            var order = data.DonHangs
+            var donHang = data.DonHangs
                 .Include(d => d.KhachHang)
                 .Include(d => d.ChiTietDonHangs.Select(ct => ct.ChiTietSanPham.SanPham))
                 .Include(d => d.ChiTietDonHangs.Select(ct => ct.ChiTietSanPham.MauSac))
                 .Include(d => d.ChiTietDonHangs.Select(ct => ct.ChiTietSanPham.Size))
                 .FirstOrDefault(d => d.MaDonHang == id);
 
-            if (order == null)
+            if (donHang == null)
             {
                 TempData["Error"] = "Không tìm thấy đơn hàng.";
                 return RedirectToAction("Index");
             }
 
-            return View(order);
+            return View(donHang);
         }
 
 
@@ -90,14 +90,14 @@ namespace DoAn_CauLong.Controllers
         public ActionResult SetTrangThai(int id, string trangThaiMoi)
         {
             // Lấy đơn hàng VÀ các chi tiết của nó
-            var order = data.DonHangs.Include(d => d.ChiTietDonHangs).FirstOrDefault(d => d.MaDonHang == id);
-            if (order == null)
+            var donHang = data.DonHangs.Include(d => d.ChiTietDonHangs).FirstOrDefault(d => d.MaDonHang == id);
+            if (donHang == null)
             {
                 TempData["Error"] = "Không tìm thấy đơn hàng.";
                 return RedirectToAction("Index");
             }
 
-            string trangThaiCu = order.TrangThai;
+            string trangThaiCu = donHang.TrangThai;
 
            
             // CASE 1: XÁC NHẬN ĐƠN (tồn kho đã được giữ khi checkout)
@@ -108,8 +108,8 @@ namespace DoAn_CauLong.Controllers
                 {
                     try
                     {
-                        order.TrangThai = trangThaiMoi;
-                        data.Entry(order).State = EntityState.Modified;
+                        donHang.TrangThai = trangThaiMoi;
+                        data.Entry(donHang).State = EntityState.Modified;
 
                         data.SaveChanges();
                         transaction.Commit();
@@ -134,12 +134,12 @@ namespace DoAn_CauLong.Controllers
                     try
                     {
                         // COD/QR được trừ kho khi checkout; MoMo thật chưa trừ kho tại bước khởi tạo.
-                        bool laDonMoMoThat = (order.GhiChu ?? string.Empty).IndexOf("(Thanh toán qua MoMo)", StringComparison.OrdinalIgnoreCase) >= 0;
+                        bool laDonMoMoThat = (donHang.GhiChu ?? string.Empty).IndexOf("(Thanh toán qua MoMo)", StringComparison.OrdinalIgnoreCase) >= 0;
                         bool laDonMoMoMoPhongChuaThanhToan = trangThaiCu == "Chờ xác nhận"
-                            && (order.GhiChu ?? string.Empty).IndexOf("(Thanh toán MoMo mô phỏng)", StringComparison.OrdinalIgnoreCase) >= 0;
+                            && (donHang.GhiChu ?? string.Empty).IndexOf("(Thanh toán MoMo mô phỏng)", StringComparison.OrdinalIgnoreCase) >= 0;
                         if (!laDonMoMoThat && !laDonMoMoMoPhongChuaThanhToan)
                         {
-                            foreach (var item in order.ChiTietDonHangs)
+                            foreach (var item in donHang.ChiTietDonHangs)
                             {
                                 var ctsp = data.ChiTietSanPhams.Find(item.MaChiTietSanPham);
                                 if (ctsp != null)
@@ -151,8 +151,8 @@ namespace DoAn_CauLong.Controllers
                         }
 
                         // Cập nhật trạng thái đơn
-                        order.TrangThai = trangThaiMoi;
-                        data.Entry(order).State = EntityState.Modified;
+                        donHang.TrangThai = trangThaiMoi;
+                        data.Entry(donHang).State = EntityState.Modified;
 
                         data.SaveChanges();
                         transaction.Commit();
@@ -173,8 +173,8 @@ namespace DoAn_CauLong.Controllers
             {
                 try
                 {
-                    order.TrangThai = trangThaiMoi;
-                    data.Entry(order).State = EntityState.Modified;
+                    donHang.TrangThai = trangThaiMoi;
+                    data.Entry(donHang).State = EntityState.Modified;
                     data.SaveChanges();
                     TempData["Success"] = "Cập nhật trạng thái thành công!";
                 }

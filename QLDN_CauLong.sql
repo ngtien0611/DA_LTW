@@ -21,6 +21,7 @@ CREATE TABLE TaiKhoan (
     MaTaiKhoan INT PRIMARY KEY IDENTITY(1,1),
     TenDangNhap VARCHAR(50) UNIQUE NOT NULL,
     MatKhau VARCHAR(255) NOT NULL,
+    EmailDaXacNhan BIT NOT NULL CONSTRAINT DF_TaiKhoan_EmailDaXacNhan DEFAULT (1),
     Email VARCHAR(100),
     MaQuyen INT,
     NgayTao DATETIME DEFAULT GETDATE(),
@@ -290,10 +291,10 @@ GO
 
 INSERT INTO TaiKhoan (TenDangNhap, MatKhau, Email, MaQuyen)
 VALUES 
-('admin', 'admin@123', 'admin@shopcaulong.com', 1),
-('nhanvien_banhang', 'nv@123', 'nhanvien1@shopcaulong.com', 2),
-('nguyenvana', 'vana@123', 'nguyenvana@gmail.com', 3),
-('tranthib', 'thib@123', 'tranthib@gmail.com', 3);
+('admin', 'pbkdf2-sha256$600000$duwyu3wEh8gS1V9IP4FHPw==$wWe4GVakPM4eiElgio7rOvJrWHJofqC4WxHGK0qL/V4=', 'admin@shopcaulong.com', 1),
+('nhanvien_banhang', 'pbkdf2-sha256$600000$7sZAzydrpsN3esCKiaaOqg==$/j4GaDzGH6Xn0uuc7Xqqg4ysXGerQKJMf0MtCbDvw9k=', 'nhanvien1@shopcaulong.com', 2),
+('nguyenvana', 'pbkdf2-sha256$600000$LalxSGJqymxi2LqXWyaJ9Q==$Wr/KTqJWR0hpSa8r4RgfMI0Ejv+KVYQxM0okSxR89Ow=', 'nguyenvana@gmail.com', 3),
+('tranthib', 'pbkdf2-sha256$600000$3qcnqrXYkZdPdYYKEOXaHg==$mQsym0sXjgYryC7D/JLrJnnB95lJU30Y1m84qGBxOVQ=', 'tranthib@gmail.com', 3);
 GO
 
 INSERT INTO KhachHang (HoTen, Email, SoDienThoai, DiaChi, MaTaiKhoan)
@@ -883,7 +884,7 @@ BEGIN
     SELECT i.MaSanPham
     FROM inserted i
     JOIN KhuyenMai km ON i.MaKhuyenMai = km.MaKhuyenMai
-    WHERE km.NgayKetThuc < GETDATE();
+    WHERE km.NgayKetThuc < CONVERT(date, GETDATE());
     IF EXISTS (SELECT 1 FROM @AffectedProducts)
     BEGIN
         UPDATE SanPham
@@ -1031,22 +1032,7 @@ BEGIN
 END
 GO
 
-CREATE FUNCTION KiemTraDangNhap
-(
-    @User VARCHAR(50),
-    @Pass VARCHAR(255)
-)
-RETURNS BIT
-AS
-BEGIN
-    DECLARE @KetQua BIT;
-    IF EXISTS (SELECT 1 FROM TaiKhoan WHERE TenDangNhap = @User AND MatKhau = @Pass)
-        SET @KetQua = 1;
-    ELSE
-        SET @KetQua = 0;
-    RETURN @KetQua;
-END
-GO
+-- Ứng dụng xác minh mật khẩu PBKDF2 trong PasswordHash.Verify.
 
 CREATE TRIGGER KiemTraEmailTrung
 ON TaiKhoan
@@ -1394,7 +1380,7 @@ VALUES (3, N'Đang xử lý', 4489000, 4489000, N'123 Nguyễn Trãi, Q.1, TP.HC
 -- THÊM THÀNH VIÊN & PHẢN HỒI MẪU
 -- =====================================
 INSERT INTO TaiKhoan (TenDangNhap, MatKhau, Email, MaQuyen)
-VALUES ('levand', 'levand@123', 'levand@gmail.com', 3);
+VALUES ('levand', 'pbkdf2-sha256$600000$1DRkSemoOKjzosmBWimrwA==$qP7UBMVeQFGHU5miYGHswx0pCjYUCcwPn8tClNBMJ3w=', 'levand@gmail.com', 3);
 GO
 INSERT INTO KhachHang (HoTen, Email, SoDienThoai, DiaChi, MaTaiKhoan, NgayTao)
 VALUES (N'Lê Văn D', 'levand@gmail.com', '0987654321', N'789 Trường Chinh, Q. Tân Bình, TP.HCM', 5, GETDATE());
@@ -1443,8 +1429,7 @@ ORDER BY NgayDat;
 -- =====================================
 -- Kiểm tra phản hồi của KH3 trước khi xóa
  SELECT * FROM PhanHoi WHERE MaKhachHang = 3;
- --Xóa KhachHang 3 (trigger sẽ tự xóa PhanHoi, GioHang, DonHang liên quan)
- DELETE FROM KhachHang WHERE MaKhachHang = 3;
+ -- Không xóa dữ liệu demo khi khởi tạo. Xóa khách hàng chỉ là thao tác thử nghiệm riêng.
 
 IF OBJECT_ID(N'dbo.DiaChiGiaoHang', N'U') IS NULL
 BEGIN
@@ -1475,6 +1460,9 @@ BEGIN
     );
     CREATE INDEX IX_TinNhan_NgayGui ON dbo.TinNhan(NgayGui, MaTinNhan);
 END;
+
+IF COL_LENGTH('dbo.TaiKhoan', 'DaAnDenMaTinNhan') IS NULL
+    ALTER TABLE dbo.TaiKhoan ADD DaAnDenMaTinNhan BIGINT NULL;
 
 -- Cac cap nhat dung chung cho ban khoi tao moi.
 GO

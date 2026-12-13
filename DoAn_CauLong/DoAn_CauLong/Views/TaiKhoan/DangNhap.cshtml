@@ -6,6 +6,10 @@
 <div class="container" style="padding: 20px;">
     <h2>Đăng nhập tài khoản</h2>
     <hr />
+    @if (TempData["ResetSuccess"] != null)
+    {
+        <div class="alert alert-success">@TempData["ResetSuccess"]</div>
+    }
 
     @using (Html.BeginForm("DangNhap", "TaiKhoan", FormMethod.Post))
     {
@@ -38,6 +42,7 @@
     }
 
     <div class="col-md-offset-2 col-md-10" style="padding-top: 15px;">
+        @Html.ActionLink("Quên mật khẩu?", "QuenMatKhau", "TaiKhoan")<br />
         Bạn chưa có tài khoản? @Html.ActionLink("Đăng ký ngay", "DangKy", "TaiKhoan")
     </div>
 </div>

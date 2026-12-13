@@ -1,0 +1,10 @@
+@{ Layout = "~/Views/Shared/_Layout.cshtml"; }
+<section class="card mx-auto my-5 p-4 shadow-sm" style="max-width:480px">
+    <h2 class="h4">Đặt lại mật khẩu cho @ViewBag.Target</h2>
+    <p>Thao tác này sẽ kết thúc các phiên đăng nhập hiện tại của tài khoản.</p>
+    @using (Html.BeginForm())
+    {
+        @Html.Partial("_NewPassword")
+    }
+    <a class="mt-3" href="@Url.Action("Index")">Hủy</a>
+</section>

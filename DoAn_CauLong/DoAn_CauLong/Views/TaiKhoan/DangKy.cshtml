@@ -5,6 +5,11 @@
 }
 <div class="container" style="padding: 20px;">
     <h2>Đăng ký tài khoản mới</h2>
+    <p>Chúng tôi sẽ gửi mã xác nhận gồm 6 chữ số đến email của bạn. Tài khoản được tạo sau khi xác nhận.</p>
+    @if (TempData["RegistrationError"] != null)
+    {
+        <div class="alert alert-warning">@TempData["RegistrationError"]</div>
+    }
     <hr />
 
     @using (Html.BeginForm("DangKy", "TaiKhoan", FormMethod.Post))
@@ -18,21 +23,21 @@
             <div class="form-group">
                 <label class="control-label col-md-2">Họ và Tên</label>
                 <div class="col-md-10">
-                    <input type="text" name="HoTen" class="form-control" required />
+                    <input type="text" name="HoTen" maxlength="100" value="@(Request.Form["HoTen"])" class="form-control" required />
                 </div>
             </div>
 
             <div class="form-group">
                 <label class="control-label col-md-2">Tên đăng nhập</label>
                 <div class="col-md-10">
-                    <input type="text" name="TenDangNhap" class="form-control" required />
+                    <input type="text" name="TenDangNhap" maxlength="50" value="@(Request.Form["TenDangNhap"])" class="form-control" required />
                 </div>
             </div>
 
             <div class="form-group">
                 <label class="control-label col-md-2">Email</label>
                 <div class="col-md-10">
-                    <input type="email" name="Email" class="form-control" required />
+                    <input type="email" name="Email" maxlength="100" value="@(Request.Form["Email"])" class="form-control" required />
                 </div>
             </div>
 
@@ -52,7 +57,7 @@
 
             <div class="form-group">
                 <div class="col-md-offset-2 col-md-10">
-                    <input type="submit" value="Tạo tài khoản" class="btn btn-primary" />
+                    <input type="submit" value="Gửi mã xác nhận" class="btn btn-primary" />
                 </div>
             </div>
         </div>

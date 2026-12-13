@@ -45,7 +45,7 @@ namespace DoAn_CauLong.Controllers
             }
         }
 
-        private int GetMaKhachHangFromSession()
+        private int LayMaKhachHangTuSession()
         {
             if (Session["MaTaiKhoan"] != null)
             {
@@ -60,19 +60,19 @@ namespace DoAn_CauLong.Controllers
                     var taiKhoan = data.TaiKhoans.Find(maTaiKhoan);
                     if (taiKhoan != null)
                     {
-                        KhachHang newKh = new KhachHang();
-                        newKh.MaTaiKhoan = maTaiKhoan;
-                        newKh.HoTen = taiKhoan.TenDangNhap;
-                        newKh.Email = taiKhoan.Email;
-                        newKh.SoDienThoai = "0000000000";
-                        newKh.DiaChi = "Tại cửa hàng";
-                        newKh.NgayTao = DateTime.Now;
+                        KhachHang khachHangMoi = new KhachHang();
+                        khachHangMoi.MaTaiKhoan = maTaiKhoan;
+                        khachHangMoi.HoTen = taiKhoan.TenDangNhap;
+                        khachHangMoi.Email = taiKhoan.Email;
+                        khachHangMoi.SoDienThoai = "0000000000";
+                        khachHangMoi.DiaChi = "Tại cửa hàng";
+                        khachHangMoi.NgayTao = DateTime.Now;
 
-                        data.KhachHangs.Add(newKh);
+                        data.KhachHangs.Add(khachHangMoi);
                         data.SaveChanges();
 
-                        Session["HoTen"] = newKh.HoTen;
-                        return newKh.MaKhachHang;
+                        Session["HoTen"] = khachHangMoi.HoTen;
+                        return khachHangMoi.MaKhachHang;
                     }
                 }
             }
@@ -85,7 +85,7 @@ namespace DoAn_CauLong.Controllers
         [CheckLogin]
         public ActionResult Checkout(bool fromCart = false)
         {
-            int maKhachHang = GetMaKhachHangFromSession();
+            int maKhachHang = LayMaKhachHangTuSession();
             if (maKhachHang == -1)
             {
                 return RedirectToAction("DangNhap", "TaiKhoan");
@@ -96,7 +96,7 @@ namespace DoAn_CauLong.Controllers
             // Người dùng chủ động thanh toán giỏ hàng thì không dùng dữ liệu Mua ngay
             // còn sót trong session từ lần xem sản phẩm trước.
             if (fromCart) Session.Remove("BuyNowItem");
-            var buyNow = Session["BuyNowItem"] as CartItemViewModel;
+            var sanPhamMuaNgay = Session["BuyNowItem"] as CartItemViewModel;
             // Lấy giỏ hàng kèm theo thông tin Khuyến Mãi để tính toán
             var cartRawItems = data.GioHangs
                 .Where(g => g.MaKhachHang == maKhachHang)
@@ -107,10 +107,10 @@ namespace DoAn_CauLong.Controllers
                 .Include(g => g.ChiTietSanPham.Size)
                 .ToList();
 
-            if (buyNow != null)
+            if (sanPhamMuaNgay != null)
             {
-                cartRawItems = new List<GioHang> { new GioHang { MaKhachHang = maKhachHang, MaChiTietSanPham = buyNow.MaChiTietSanPham, SoLuong = buyNow.SoLuong,
-                    ChiTietSanPham = data.ChiTietSanPhams.Include(c => c.SanPham).Include(c => c.SanPham.KhuyenMai).Include(c => c.MauSac).Include(c => c.Size).FirstOrDefault(c => c.MaChiTiet == buyNow.MaChiTietSanPham) } };
+                cartRawItems = new List<GioHang> { new GioHang { MaKhachHang = maKhachHang, MaChiTietSanPham = sanPhamMuaNgay.MaChiTietSanPham, SoLuong = sanPhamMuaNgay.SoLuong,
+                    ChiTietSanPham = data.ChiTietSanPhams.Include(c => c.SanPham).Include(c => c.SanPham.KhuyenMai).Include(c => c.MauSac).Include(c => c.Size).FirstOrDefault(c => c.MaChiTiet == sanPhamMuaNgay.MaChiTietSanPham) } };
                 cartRawItems.RemoveAll(g => g.ChiTietSanPham == null);
             }
 
@@ -175,16 +175,16 @@ namespace DoAn_CauLong.Controllers
         [CheckLogin]
         public ActionResult DiaChi(bool returnToCheckout = false)
         {
-            int customerId = GetMaKhachHangFromSession();
-            if (customerId == -1) return RedirectToAction("DangNhap", "TaiKhoan");
+            int maKhachHang = LayMaKhachHangTuSession();
+            if (maKhachHang == -1) return RedirectToAction("DangNhap", "TaiKhoan");
             ViewBag.ReturnToCheckout = returnToCheckout;
-            return View(LayDiaChiGiaoHang(customerId));
+            return View(LayDiaChiGiaoHang(maKhachHang));
         }
 
         [HttpPost, CheckLogin, ValidateAntiForgeryToken]
         public ActionResult LuuDiaChi(string HoTen, string SoDienThoai, string DiaChi, bool returnToCheckout = false)
         {
-            int maKhachHang = GetMaKhachHangFromSession();
+            int maKhachHang = LayMaKhachHangTuSession();
             if (maKhachHang == -1) return new HttpStatusCodeResult(HttpStatusCode.Unauthorized);
             if (string.IsNullOrWhiteSpace(HoTen) || string.IsNullOrWhiteSpace(SoDienThoai) || string.IsNullOrWhiteSpace(DiaChi))
                 return new HttpStatusCodeResult(HttpStatusCode.BadRequest);
@@ -199,7 +199,7 @@ namespace DoAn_CauLong.Controllers
         [HttpPost, CheckLogin, ValidateAntiForgeryToken]
         public ActionResult CapNhatDiaChi(int id, string HoTen, string SoDienThoai, string DiaChi, bool returnToCheckout = false)
         {
-            int maKhachHang = GetMaKhachHangFromSession();
+            int maKhachHang = LayMaKhachHangTuSession();
             if (maKhachHang == -1) return new HttpStatusCodeResult(HttpStatusCode.Unauthorized);
             HoTen = (HoTen ?? string.Empty).Trim();
             SoDienThoai = (SoDienThoai ?? string.Empty).Trim();
@@ -224,7 +224,7 @@ namespace DoAn_CauLong.Controllers
         [HttpPost, CheckLogin, ValidateAntiForgeryToken]
         public ActionResult XoaDiaChi(int id, bool returnToCheckout = false)
         {
-            int maKhachHang = GetMaKhachHangFromSession();
+            int maKhachHang = LayMaKhachHangTuSession();
             if (maKhachHang == -1) return new HttpStatusCodeResult(HttpStatusCode.Unauthorized);
             data.Database.ExecuteSqlCommand("DELETE FROM DiaChiGiaoHang WHERE MaDiaChi=@Id AND MaKhachHang=@MaKH",
                 new System.Data.SqlClient.SqlParameter("@Id", id), new System.Data.SqlClient.SqlParameter("@MaKH", maKhachHang));
@@ -239,27 +239,27 @@ namespace DoAn_CauLong.Controllers
         [ValidateAntiForgeryToken]
         public ActionResult Checkout(string HoTenNhan, string SoDienThoaiNhan, string DiaChiGiao, string GhiChu, int? MaDiaChi, string PhuongThucThanhToan)
         {
-            int maKhachHang = GetMaKhachHangFromSession();
+            int maKhachHang = LayMaKhachHangTuSession();
             if (maKhachHang == -1) return RedirectToAction("DangNhap", "TaiKhoan");
 
             // Lấy giỏ hàng (Code cũ của bạn)
-            var buyNow = Session["BuyNowItem"] as CartItemViewModel;
-            var cartItems = data.GioHangs.Where(g => g.MaKhachHang == maKhachHang)
+            var sanPhamMuaNgay = Session["BuyNowItem"] as CartItemViewModel;
+            var cacDongGioHang = data.GioHangs.Where(g => g.MaKhachHang == maKhachHang)
                                 .Include(g => g.ChiTietSanPham).Include(g => g.ChiTietSanPham.SanPham)
                                 .Include(g => g.ChiTietSanPham.SanPham.KhuyenMai).ToList();
-            if (buyNow != null)
+            if (sanPhamMuaNgay != null)
             {
-                var variant = data.ChiTietSanPhams.Include(c => c.SanPham).Include(c => c.SanPham.KhuyenMai).FirstOrDefault(c => c.MaChiTiet == buyNow.MaChiTietSanPham);
-                cartItems = variant == null ? new List<GioHang>() : new List<GioHang> { new GioHang { MaKhachHang = maKhachHang, MaChiTietSanPham = buyNow.MaChiTietSanPham, SoLuong = buyNow.SoLuong, ChiTietSanPham = variant } };
+                var bienThe = data.ChiTietSanPhams.Include(c => c.SanPham).Include(c => c.SanPham.KhuyenMai).FirstOrDefault(c => c.MaChiTiet == sanPhamMuaNgay.MaChiTietSanPham);
+                cacDongGioHang = bienThe == null ? new List<GioHang>() : new List<GioHang> { new GioHang { MaKhachHang = maKhachHang, MaChiTietSanPham = sanPhamMuaNgay.MaChiTietSanPham, SoLuong = sanPhamMuaNgay.SoLuong, ChiTietSanPham = bienThe } };
             }
 
-            if (!cartItems.Any())
+            if (!cacDongGioHang.Any())
             {
                 TempData["Error"] = "Giỏ hàng của bạn trống.";
                 return RedirectToAction("ViewCart", "Home");
             }
 
-            if (cartItems.Any(item => item.ChiTietSanPham?.SanPham?.TrangThai == true))
+            if (cacDongGioHang.Any(item => item.ChiTietSanPham?.SanPham?.TrangThai == true))
             {
                 TempData["Error"] = "Đơn hàng có sản phẩm đã ngừng kinh doanh, không thể đặt hàng.";
                 return RedirectToAction("ViewCart", "Home");
@@ -287,7 +287,7 @@ namespace DoAn_CauLong.Controllers
                     try
                     {
                         // 1. KIỂM TRA & TRỪ TỒN KHO
-                        foreach (var item in cartItems)
+                        foreach (var item in cacDongGioHang)
                         {
                             // Serializable: Lệnh Find này sẽ tạo Shared Lock (Khóa S) ngay lập tức
                             var spTrongKho = data.ChiTietSanPhams.Find(item.MaChiTietSanPham);
@@ -307,32 +307,32 @@ namespace DoAn_CauLong.Controllers
                             new System.Data.SqlClient.SqlParameter("@SoDienThoai", SoDienThoaiNhan),
                             new System.Data.SqlClient.SqlParameter("@GhiChu", GhiChu), maDHParam);
 
-                        int newMaDonHang = (int)maDHParam.Value;
+                        int maDonHangMoi = (int)maDHParam.Value;
                         decimal tongTienDonHang = 0;
 
                         // 3. LƯU CHI TIẾT
-                        foreach (var item in cartItems)
+                        foreach (var item in cacDongGioHang)
                         {
                             decimal giaDaGiam = TinhGiaBanThucTe(item.ChiTietSanPham);
-                            var chiTietDH = new ChiTietDonHang { MaDonHang = newMaDonHang, MaChiTietSanPham = item.MaChiTietSanPham, SoLuong = item.SoLuong, DonGia = giaDaGiam, ThanhTien = (item.SoLuong ?? 0) * giaDaGiam };
+                            var chiTietDH = new ChiTietDonHang { MaDonHang = maDonHangMoi, MaChiTietSanPham = item.MaChiTietSanPham, SoLuong = item.SoLuong, DonGia = giaDaGiam, ThanhTien = (item.SoLuong ?? 0) * giaDaGiam };
                             data.ChiTietDonHangs.Add(chiTietDH);
                             tongTienDonHang += chiTietDH.ThanhTien ?? 0;
                         }
 
                         // 4. UPDATE TỔNG TIỀN & XÓA GIỎ
-                        var newOrder = data.DonHangs.Find(newMaDonHang);
-                        if (newOrder != null) { newOrder.TongTien = tongTienDonHang; newOrder.TongTienSauGiam = tongTienDonHang; data.Entry(newOrder).State = EntityState.Modified; }
-                        if (buyNow == null) data.GioHangs.RemoveRange(cartItems);
+                        var donHangMoi = data.DonHangs.Find(maDonHangMoi);
+                        if (donHangMoi != null) { donHangMoi.TongTien = tongTienDonHang; donHangMoi.TongTienSauGiam = tongTienDonHang; data.Entry(donHangMoi).State = EntityState.Modified; }
+                        if (sanPhamMuaNgay == null) data.GioHangs.RemoveRange(cacDongGioHang);
 
                         // 5. SAVE & COMMIT
                         data.SaveChanges();
                         transaction.Commit();
 
                         success = true; // Đánh dấu thành công để thoát vòng lặp
-                        if (buyNow != null) Session.Remove("BuyNowItem");
+                        if (sanPhamMuaNgay != null) Session.Remove("BuyNowItem");
                         else Session["GioHangCount"] = 0;
-                        TempData["Success"] = "Đặt hàng thành công! Đơn hàng #" + newMaDonHang;
-                        if (thanhToanQR) Session["QrOrderId"] = newMaDonHang;
+                        TempData["Success"] = "Đặt hàng thành công! Đơn hàng #" + maDonHangMoi;
+                        if (thanhToanQR) Session["QrOrderId"] = maDonHangMoi;
                     }
                     catch (System.Data.Entity.Infrastructure.DbUpdateException ex)
                     {
@@ -368,31 +368,31 @@ namespace DoAn_CauLong.Controllers
         [CheckLogin]
         public ActionResult QrPayment()
         {
-            int maKhachHang = GetMaKhachHangFromSession();
+            int maKhachHang = LayMaKhachHangTuSession();
             if (maKhachHang == -1) return RedirectToAction("DangNhap", "TaiKhoan");
             if (!(Session["QrOrderId"] is int)) return RedirectToAction("Index");
             int orderId = (int)Session["QrOrderId"];
-            var order = data.DonHangs.FirstOrDefault(d => d.MaDonHang == orderId && d.MaKhachHang == maKhachHang);
-            if (order == null) return RedirectToAction("Index");
+            var donHang = data.DonHangs.FirstOrDefault(d => d.MaDonHang == orderId && d.MaKhachHang == maKhachHang);
+            if (donHang == null) return RedirectToAction("Index");
             // VietQR Quick Link nhận mã BIN chính thức của Agribank (970405).
             ViewBag.QrUrl = "https://img.vietqr.io/image/970405-0967118278-qr_only.png?amount="
-                + ((long)Math.Round(order.TongTienSauGiam ?? order.TongTien ?? 0, MidpointRounding.AwayFromZero))
-                + "&addInfo=" + HttpUtility.UrlEncode("DH" + order.MaDonHang)
+                + ((long)Math.Round(donHang.TongTienSauGiam ?? donHang.TongTien ?? 0, MidpointRounding.AwayFromZero))
+                + "&addInfo=" + HttpUtility.UrlEncode("DH" + donHang.MaDonHang)
                 + "&accountName=" + HttpUtility.UrlEncode("NGUYEN DUC TRI");
-            return View(order);
+            return View(donHang);
         }
 
 
         [CheckLogin]
         public ActionResult Index()
         {
-            int maKhachHang = GetMaKhachHangFromSession();
+            int maKhachHang = LayMaKhachHangTuSession();
             if (maKhachHang == -1)
             {
                 return RedirectToAction("DangNhap", "TaiKhoan");
             }
 
-            var orders = data.DonHangs
+            var danhSachDonHang = data.DonHangs
                              .Include(d => d.KhachHang)
                              .Where(d => d.MaKhachHang == maKhachHang)
                              .OrderByDescending(d => d.NgayDat)
@@ -401,26 +401,26 @@ namespace DoAn_CauLong.Controllers
             ViewBag.DaDanhGiaDonHangs = data.Database.SqlQuery<int>(
                 "SELECT DISTINCT MaDonHang FROM PhanHoi WHERE MaKhachHang = @MaKH AND MaDonHang IS NOT NULL",
                 new System.Data.SqlClient.SqlParameter("@MaKH", maKhachHang)).ToList();
-            return View(orders);
+            return View(danhSachDonHang);
         }
 
         [CheckLogin]
         public ActionResult Details(int id)
         {
-            int maKhachHang = GetMaKhachHangFromSession();
+            int maKhachHang = LayMaKhachHangTuSession();
             if (maKhachHang == -1)
             {
                 return RedirectToAction("DangNhap", "TaiKhoan");
             }
 
-            var order = data.DonHangs
+            var donHang = data.DonHangs
                 .Include(d => d.KhachHang)
                 .Include(d => d.ChiTietDonHangs.Select(ct => ct.ChiTietSanPham.SanPham))
                 .Include(d => d.ChiTietDonHangs.Select(ct => ct.ChiTietSanPham.MauSac))
                 .Include(d => d.ChiTietDonHangs.Select(ct => ct.ChiTietSanPham.Size))
                 .FirstOrDefault(d => d.MaDonHang == id && d.MaKhachHang == maKhachHang);
 
-            if (order == null)
+            if (donHang == null)
             {
                 TempData["Error"] = "Không tìm thấy đơn hàng.";
                 return RedirectToAction("Index");
@@ -430,7 +430,7 @@ namespace DoAn_CauLong.Controllers
                 "SELECT COUNT(1) FROM PhanHoi WHERE MaDonHang = @MaDonHang AND MaKhachHang = @MaKH",
                 new System.Data.SqlClient.SqlParameter("@MaDonHang", id),
                 new System.Data.SqlClient.SqlParameter("@MaKH", maKhachHang)).Single() > 0;
-            return View(order);
+            return View(donHang);
         }
 
         [HttpPost]
@@ -438,29 +438,29 @@ namespace DoAn_CauLong.Controllers
         [ValidateAntiForgeryToken]
         public ActionResult HuyDonHang(int id)
         {
-            int maKhachHang = GetMaKhachHangFromSession();
+            int maKhachHang = LayMaKhachHangTuSession();
             if (maKhachHang == -1) return RedirectToAction("DangNhap", "TaiKhoan");
 
             using (var transaction = data.Database.BeginTransaction())
             {
                 try
                 {
-                    var order = data.DonHangs.FirstOrDefault(d => d.MaDonHang == id && d.MaKhachHang == maKhachHang);
-                    if (order == null)
+                    var donHang = data.DonHangs.FirstOrDefault(d => d.MaDonHang == id && d.MaKhachHang == maKhachHang);
+                    if (donHang == null)
                     {
                         TempData["Error"] = "Không tìm thấy đơn hàng.";
                         return RedirectToAction("Index");
                     }
 
-                    if (order.TrangThai != "Chờ xác nhận")
+                    if (donHang.TrangThai != "Chờ xác nhận")
                     {
                         TempData["Error"] = "Đơn hàng đang xử lý, không thể hủy.";
                         return RedirectToAction("Index");
                     }
 
-                    order.TrangThai = "Yêu cầu hủy";
-                    order.GhiChu = (order.GhiChu ?? "") + "\n[Lý do yêu cầu hủy] Khách hàng gửi yêu cầu hủy đơn.";
-                    data.Entry(order).State = EntityState.Modified;
+                    donHang.TrangThai = "Yêu cầu hủy";
+                    donHang.GhiChu = (donHang.GhiChu ?? "") + "\n[Lý do yêu cầu hủy] Khách hàng gửi yêu cầu hủy đơn.";
+                    data.Entry(donHang).State = EntityState.Modified;
                     data.SaveChanges();
                     transaction.Commit();
 
@@ -478,14 +478,14 @@ namespace DoAn_CauLong.Controllers
         [HttpPost, CheckLogin, ValidateAntiForgeryToken]
         public ActionResult YeuCauHuyDon(int id, string lyDo)
         {
-            int maKhachHang = GetMaKhachHangFromSession();
+            int maKhachHang = LayMaKhachHangTuSession();
             if (maKhachHang == -1) return RedirectToAction("DangNhap", "TaiKhoan");
             if (string.IsNullOrWhiteSpace(lyDo)) { TempData["Error"] = "Vui lòng chọn lý do hủy đơn."; return RedirectToAction("Details", new { id }); }
-            var order = data.DonHangs.FirstOrDefault(d => d.MaDonHang == id && d.MaKhachHang == maKhachHang);
-            if (order == null) return HttpNotFound();
-            if (order.TrangThai != "Chờ xác nhận") { TempData["Error"] = "Chỉ có thể yêu cầu hủy đơn đang chờ xác nhận."; return RedirectToAction("Details", new { id }); }
-            order.GhiChu = (order.GhiChu ?? "") + "\n[Lý do yêu cầu hủy] " + lyDo.Trim();
-            order.TrangThai = "Yêu cầu hủy";
+            var donHang = data.DonHangs.FirstOrDefault(d => d.MaDonHang == id && d.MaKhachHang == maKhachHang);
+            if (donHang == null) return HttpNotFound();
+            if (donHang.TrangThai != "Chờ xác nhận") { TempData["Error"] = "Chỉ có thể yêu cầu hủy đơn đang chờ xác nhận."; return RedirectToAction("Details", new { id }); }
+            donHang.GhiChu = (donHang.GhiChu ?? "") + "\n[Lý do yêu cầu hủy] " + lyDo.Trim();
+            donHang.TrangThai = "Yêu cầu hủy";
             data.SaveChanges();
             TempData["Success"] = "Đã gửi yêu cầu hủy. Vui lòng chờ nhân viên xác nhận.";
             return RedirectToAction("Details", new { id });
@@ -503,7 +503,7 @@ namespace DoAn_CauLong.Controllers
         public ActionResult PaymentMoMo(string HoTenNhan, string SoDienThoaiNhan, string DiaChiGiao, string GhiChu, int? MaDiaChi)
         {
             // 1. Kiểm tra đăng nhập
-            int maKhachHang = GetMaKhachHangFromSession();
+            int maKhachHang = LayMaKhachHangTuSession();
             if (maKhachHang == -1) return RedirectToAction("DangNhap", "TaiKhoan");
 
             if (MaDiaChi.HasValue)
@@ -529,58 +529,58 @@ namespace DoAn_CauLong.Controllers
             }
 
             // Mua ngay thanh toán trực tiếp từ Session, không lấy sản phẩm trong giỏ hàng.
-            var buyNow = Session["BuyNowItem"] as CartItemViewModel;
-            var cartItems = data.GioHangs
+            var sanPhamMuaNgay = Session["BuyNowItem"] as CartItemViewModel;
+            var cacDongGioHang = data.GioHangs
                 .Where(g => g.MaKhachHang == maKhachHang)
                 .Include(g => g.ChiTietSanPham)
                 .Include(g => g.ChiTietSanPham.SanPham)
                 .Include(g => g.ChiTietSanPham.SanPham.KhuyenMai) // QUAN TRỌNG: Include Khuyến mãi
                 .ToList();
 
-            if (buyNow != null)
+            if (sanPhamMuaNgay != null)
             {
-                var variant = data.ChiTietSanPhams
+                var bienThe = data.ChiTietSanPhams
                     .Include(c => c.SanPham)
                     .Include(c => c.SanPham.KhuyenMai)
-                    .FirstOrDefault(c => c.MaChiTiet == buyNow.MaChiTietSanPham);
-                cartItems = variant == null
+                    .FirstOrDefault(c => c.MaChiTiet == sanPhamMuaNgay.MaChiTietSanPham);
+                cacDongGioHang = bienThe == null
                     ? new List<GioHang>()
                     : new List<GioHang> { new GioHang
                     {
                         MaKhachHang = maKhachHang,
-                        MaChiTietSanPham = buyNow.MaChiTietSanPham,
-                        SoLuong = buyNow.SoLuong,
-                        ChiTietSanPham = variant
+                        MaChiTietSanPham = sanPhamMuaNgay.MaChiTietSanPham,
+                        SoLuong = sanPhamMuaNgay.SoLuong,
+                        ChiTietSanPham = bienThe
                     } };
             }
 
-            if (!cartItems.Any())
+            if (!cacDongGioHang.Any())
             {
                 TempData["Error"] = "Không có sản phẩm hợp lệ để thanh toán. Vui lòng kiểm tra lại giỏ hàng.";
                 return RedirectToAction("Checkout");
             }
 
-            if (cartItems.Any(item => item.ChiTietSanPham?.SanPham?.TrangThai == true))
+            if (cacDongGioHang.Any(item => item.ChiTietSanPham?.SanPham?.TrangThai == true))
             {
                 TempData["Error"] = "Đơn hàng có sản phẩm đã ngừng kinh doanh, không thể thanh toán.";
                 return RedirectToAction("ViewCart", "Home");
             }
 
             // 3. Tính tổng tiền dựa trên GIÁ THỰC TẾ (đã trừ khuyến mãi)
-            decimal total = 0;
-            foreach (var item in cartItems)
+            decimal tongTienDonHang = 0;
+            foreach (var item in cacDongGioHang)
             {
                 decimal giaDaGiam = TinhGiaBanThucTe(item.ChiTietSanPham);
-                total += giaDaGiam * (item.SoLuong ?? 0);
+                tongTienDonHang += giaDaGiam * (item.SoLuong ?? 0);
             }
 
             // MoMo yêu cầu số tiền là string số nguyên (VND)
-            string amount = ((long)Math.Round(total, MidpointRounding.AwayFromZero))
+            string amount = ((long)Math.Round(tongTienDonHang, MidpointRounding.AwayFromZero))
                 .ToString(System.Globalization.CultureInfo.InvariantCulture);
 
             // 4. TẠO ĐƠN HÀNG "TẠM" VÀO DB (Trạng thái chờ thanh toán)
             // Ta cần ID đơn hàng để gửi sang MoMo
-            int newMaDonHang = 0;
+            int maDonHangMoi = 0;
             using (var transaction = data.Database.BeginTransaction())
             {
                 try
@@ -598,19 +598,19 @@ namespace DoAn_CauLong.Controllers
                         new System.Data.SqlClient.SqlParameter("@SoDienThoai", SoDienThoaiNhan ?? "0000000000"),
                         new System.Data.SqlClient.SqlParameter("@GhiChu", (GhiChu ?? string.Empty)
                             + (useDemoMode ? " (Thanh toán MoMo mô phỏng)" : " (Thanh toán qua MoMo)")
-                            + (buyNow != null ? " (Mua ngay)" : string.Empty)),
+                            + (sanPhamMuaNgay != null ? " (Mua ngay)" : string.Empty)),
                         maDHParam
                     );
 
-                    newMaDonHang = (int)maDHParam.Value;
+                    maDonHangMoi = (int)maDHParam.Value;
 
                     // Lưu chi tiết đơn hàng
-                    foreach (var item in cartItems)
+                    foreach (var item in cacDongGioHang)
                     {
                         decimal giaDaGiam = TinhGiaBanThucTe(item.ChiTietSanPham);
                         var chiTietDH = new ChiTietDonHang
                         {
-                            MaDonHang = newMaDonHang,
+                            MaDonHang = maDonHangMoi,
                             MaChiTietSanPham = item.MaChiTietSanPham,
                             SoLuong = item.SoLuong,
                             DonGia = giaDaGiam,
@@ -620,11 +620,11 @@ namespace DoAn_CauLong.Controllers
                     }
 
                     // Cập nhật tổng tiền
-                    var newOrder = data.DonHangs.Find(newMaDonHang);
-                    newOrder.TongTien = total;
-                    newOrder.TongTienSauGiam = total;
+                    var donHangMoi = data.DonHangs.Find(maDonHangMoi);
+                    donHangMoi.TongTien = tongTienDonHang;
+                    donHangMoi.TongTienSauGiam = tongTienDonHang;
                     // Đánh dấu trạng thái là Đang chờ thanh toán MoMo (hoặc bạn có thể thêm cột StatusPayment riêng)
-                    newOrder.TrangThai = "Chờ thanh toán MoMo";
+                    donHangMoi.TrangThai = "Chờ thanh toán MoMo";
 
                     data.SaveChanges();
                     transaction.Commit();
@@ -639,15 +639,15 @@ namespace DoAn_CauLong.Controllers
 
             if (useDemoMode)
             {
-                return RedirectToAction("MoMoDemo", new { id = newMaDonHang });
+                return RedirectToAction("MoMoDemo", new { id = maDonHangMoi });
             }
 
             // 5. Cấu hình MoMo
-            string orderInfo = "Thanh toan don hang #" + newMaDonHang;
+            string orderInfo = "Thanh toan don hang #" + maDonHangMoi;
             string requestType = "captureWallet";
 
             // QUAN TRỌNG: Dùng Mã Đơn Hàng vừa tạo làm OrderId của MoMo
-            string orderId = newMaDonHang.ToString() + "_" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            string orderId = maDonHangMoi.ToString() + "_" + DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             string requestId = Guid.NewGuid().ToString();
             string extraData = "";
 
@@ -693,10 +693,10 @@ namespace DoAn_CauLong.Controllers
             }
             catch
             {
-                var tempOrder = data.DonHangs.Find(newMaDonHang);
-                if (tempOrder != null)
+                var donHangTam = data.DonHangs.Find(maDonHangMoi);
+                if (donHangTam != null)
                 {
-                    tempOrder.TrangThai = "Đã hủy (MoMo lỗi)";
+                    donHangTam.TrangThai = "Đã hủy";
                     data.SaveChanges();
                 }
                 TempData["Error"] = responseFromMomo;
@@ -713,10 +713,10 @@ namespace DoAn_CauLong.Controllers
                 string momoMessage = jmessage["message"]?.ToString() ?? "Không rõ lỗi";
                 TempData["Error"] = $"MoMo từ chối giao dịch (Code {momoResultCode}): {momoMessage}";
                 // Hủy đơn hàng tạm vừa tạo
-                var tempOrder = data.DonHangs.Find(newMaDonHang);
-                if (tempOrder != null)
+                var donHangTam = data.DonHangs.Find(maDonHangMoi);
+                if (donHangTam != null)
                 {
-                    tempOrder.TrangThai = "Đã hủy (MoMo lỗi)";
+                    donHangTam.TrangThai = "Đã hủy";
                     data.SaveChanges();
                 }
                 return RedirectToAction("Checkout");
@@ -732,20 +732,20 @@ namespace DoAn_CauLong.Controllers
             Response.ContentEncoding = System.Text.Encoding.UTF8;
             Response.Charset = "utf-8";
 
-            int maKhachHang = GetMaKhachHangFromSession();
-            var order = data.DonHangs.FirstOrDefault(d => d.MaDonHang == id
+            int maKhachHang = LayMaKhachHangTuSession();
+            var donHang = data.DonHangs.FirstOrDefault(d => d.MaDonHang == id
                 && d.MaKhachHang == maKhachHang
                 && d.TrangThai == "Chờ thanh toán MoMo"
                 && d.GhiChu.Contains("(Thanh toán MoMo mô phỏng)"));
 
-            if (order == null)
+            if (donHang == null)
             {
                 TempData["Error"] = "Không tìm thấy đơn hàng mô phỏng đang chờ thanh toán.";
                 return RedirectToAction("Index");
             }
 
-            string qrPayload = "MOMO DEMO PAYMENT|PARTNER=BUSINESS DEMO|ORDER=" + order.MaDonHang
-                + "|AMOUNT=" + Math.Round(order.TongTienSauGiam ?? order.TongTien ?? 0,
+            string qrPayload = "MOMO DEMO PAYMENT|PARTNER=BUSINESS DEMO|ORDER=" + donHang.MaDonHang
+                + "|AMOUNT=" + Math.Round(donHang.TongTienSauGiam ?? donHang.TongTien ?? 0,
                     MidpointRounding.AwayFromZero).ToString(System.Globalization.CultureInfo.InvariantCulture)
                 + "|NO REAL PAYMENT";
             var qrGenerator = new QRCodeGenerator();
@@ -753,7 +753,7 @@ namespace DoAn_CauLong.Controllers
             var qrCode = new PngByteQRCode(qrData);
             ViewBag.QrImageBase64 = Convert.ToBase64String(qrCode.GetGraphic(8));
 
-            return View(order);
+            return View(donHang);
         }
 
         [HttpPost]
@@ -761,15 +761,15 @@ namespace DoAn_CauLong.Controllers
         [ValidateAntiForgeryToken]
         public ActionResult ConfirmMoMoDemo(int id)
         {
-            int maKhachHang = GetMaKhachHangFromSession();
-            var order = data.DonHangs
+            int maKhachHang = LayMaKhachHangTuSession();
+            var donHang = data.DonHangs
                 .Include(d => d.ChiTietDonHangs.Select(ct => ct.ChiTietSanPham))
                 .FirstOrDefault(d => d.MaDonHang == id
                     && d.MaKhachHang == maKhachHang
                     && d.TrangThai == "Chờ thanh toán MoMo"
                     && d.GhiChu.Contains("(Thanh toán MoMo mô phỏng)"));
 
-            if (order == null)
+            if (donHang == null)
             {
                 TempData["Error"] = "Đơn hàng mô phỏng không hợp lệ hoặc đã được xử lý.";
                 return RedirectToAction("Index");
@@ -779,25 +779,25 @@ namespace DoAn_CauLong.Controllers
             {
                 try
                 {
-                    foreach (var item in order.ChiTietDonHangs)
+                    foreach (var item in donHang.ChiTietDonHangs)
                     {
-                        var variant = item.ChiTietSanPham;
-                        if (variant == null || (variant.SoLuongTon ?? 0) < (item.SoLuong ?? 0))
+                        var bienThe = item.ChiTietSanPham;
+                        if (bienThe == null || (bienThe.SoLuongTon ?? 0) < (item.SoLuong ?? 0))
                             throw new InvalidOperationException("Sản phẩm không đủ tồn kho để xác nhận đơn hàng.");
 
-                        variant.SoLuongTon = (variant.SoLuongTon ?? 0) - (item.SoLuong ?? 0);
+                        bienThe.SoLuongTon = (bienThe.SoLuongTon ?? 0) - (item.SoLuong ?? 0);
                     }
 
-                    order.TrangThai = "Đã thanh toán MoMo (mô phỏng)";
-                    if (order.GhiChu == null || !order.GhiChu.Contains("(Mua ngay)"))
+                    donHang.TrangThai = "Đã hoàn thành";
+                    if (donHang.GhiChu == null || !donHang.GhiChu.Contains("(Mua ngay)"))
                     {
-                        var cartItems = data.GioHangs.Where(g => g.MaKhachHang == maKhachHang).ToList();
-                        data.GioHangs.RemoveRange(cartItems);
+                        var cacDongGioHang = data.GioHangs.Where(g => g.MaKhachHang == maKhachHang).ToList();
+                        data.GioHangs.RemoveRange(cacDongGioHang);
                     }
                     data.SaveChanges();
                     transaction.Commit();
 
-                    if (order.GhiChu == null || !order.GhiChu.Contains("(Mua ngay)"))
+                    if (donHang.GhiChu == null || !donHang.GhiChu.Contains("(Mua ngay)"))
                         Session["GioHangCount"] = 0;
                     else
                         Session.Remove("BuyNowItem");
@@ -818,19 +818,19 @@ namespace DoAn_CauLong.Controllers
         [ValidateAntiForgeryToken]
         public ActionResult CancelMoMoDemo(int id)
         {
-            int maKhachHang = GetMaKhachHangFromSession();
-            var order = data.DonHangs.FirstOrDefault(d => d.MaDonHang == id
+            int maKhachHang = LayMaKhachHangTuSession();
+            var donHang = data.DonHangs.FirstOrDefault(d => d.MaDonHang == id
                 && d.MaKhachHang == maKhachHang
                 && d.TrangThai == "Chờ thanh toán MoMo"
                 && d.GhiChu.Contains("(Thanh toán MoMo mô phỏng)"));
 
-            if (order != null)
+            if (donHang != null)
             {
-                order.TrangThai = "Đã hủy (MoMo mô phỏng)";
+                donHang.TrangThai = "Đã hủy";
                 data.SaveChanges();
             }
 
-            return order != null && order.GhiChu != null && order.GhiChu.Contains("(Mua ngay)")
+            return donHang != null && donHang.GhiChu != null && donHang.GhiChu.Contains("(Mua ngay)")
                 ? (ActionResult)RedirectToAction("Checkout")
                 : RedirectToAction("ViewCart", "Home");
         }
@@ -956,24 +956,24 @@ namespace DoAn_CauLong.Controllers
                 return new HttpStatusCodeResult(HttpStatusCode.BadRequest);
 
             int maDonHang = ParseMomoOrderId(getValue("orderId"));
-            var order = data.DonHangs.Find(maDonHang);
+            var donHang = data.DonHangs.Find(maDonHang);
             decimal amount;
-            if (order == null
+            if (donHang == null
                 || !decimal.TryParse(getValue("amount"), System.Globalization.NumberStyles.Integer,
                     System.Globalization.CultureInfo.InvariantCulture, out amount)
-                || amount != Math.Round(order.TongTienSauGiam ?? order.TongTien ?? 0, MidpointRounding.AwayFromZero))
+                || amount != Math.Round(donHang.TongTienSauGiam ?? donHang.TongTien ?? 0, MidpointRounding.AwayFromZero))
                 return new HttpStatusCodeResult(HttpStatusCode.BadRequest);
 
-            if (getValue("resultCode") == "0" && order.TrangThai != "Đã thanh toán bằng MoMo")
+            if (getValue("resultCode") == "0" && donHang.TrangThai != "Đã hoàn thành")
             {
-                order.TrangThai = "Đã thanh toán bằng MoMo";
-                var cartItems = data.GioHangs.Where(g => g.MaKhachHang == order.MaKhachHang).ToList();
-                data.GioHangs.RemoveRange(cartItems);
+                donHang.TrangThai = "Đã hoàn thành";
+                var cacDongGioHang = data.GioHangs.Where(g => g.MaKhachHang == donHang.MaKhachHang).ToList();
+                data.GioHangs.RemoveRange(cacDongGioHang);
                 data.SaveChanges();
             }
-            else if (getValue("resultCode") != "0" && order.TrangThai == "Chờ thanh toán MoMo")
+            else if (getValue("resultCode") != "0" && donHang.TrangThai == "Chờ thanh toán MoMo")
             {
-                order.TrangThai = "Thanh toán MoMo thất bại";
+                donHang.TrangThai = "Đã hủy";
                 data.SaveChanges();
             }
 
@@ -1005,25 +1005,25 @@ namespace DoAn_CauLong.Controllers
                 return RedirectToAction("Index", "Home");
 
             // Tìm đơn hàng trong DB
-            var order = data.DonHangs.Find(maDH);
-            if (order == null
-                || amount != Math.Round(order.TongTienSauGiam ?? order.TongTien ?? 0, MidpointRounding.AwayFromZero))
+            var donHang = data.DonHangs.Find(maDH);
+            if (donHang == null
+                || amount != Math.Round(donHang.TongTienSauGiam ?? donHang.TongTien ?? 0, MidpointRounding.AwayFromZero))
                 return RedirectToAction("Index", "Home");
 
             // TRƯỜNG HỢP 1: THANH TOÁN THÀNH CÔNG
             if (errorCode == "0")
             {
-                if (order != null)
+                if (donHang != null)
                 {
-                    order.TrangThai = "Đã thanh toán bằng MoMo";
-                    data.Entry(order).State = EntityState.Modified;
+                    donHang.TrangThai = "Đã hoàn thành";
+                    data.Entry(donHang).State = EntityState.Modified;
 
                     // Mua ngay không dùng giỏ, nên giữ nguyên giỏ hàng hiện có.
-                    bool isBuyNow = order.GhiChu != null && order.GhiChu.Contains("(Mua ngay)");
-                    if (order.MaKhachHang != null && !isBuyNow)
+                    bool isBuyNow = donHang.GhiChu != null && donHang.GhiChu.Contains("(Mua ngay)");
+                    if (donHang.MaKhachHang != null && !isBuyNow)
                     {
-                        var cartItems = data.GioHangs.Where(g => g.MaKhachHang == order.MaKhachHang).ToList();
-                        data.GioHangs.RemoveRange(cartItems);
+                        var cacDongGioHang = data.GioHangs.Where(g => g.MaKhachHang == donHang.MaKhachHang).ToList();
+                        data.GioHangs.RemoveRange(cacDongGioHang);
                     }
 
                     data.SaveChanges();
@@ -1040,11 +1040,11 @@ namespace DoAn_CauLong.Controllers
             // TRƯỜNG HỢP 2: KHÁCH HÀNG HỦY HOẶC THANH TOÁN THẤT BẠI
             else
             {
-                if (order != null)
+                if (donHang != null)
                 {
                     // Cập nhật trạng thái đơn hàng là Đã hủy (hoặc Chờ thanh toán lại tùy logic của bạn)
-                    order.TrangThai = "Đã hủy (Thanh toán thất bại)";
-                    data.Entry(order).State = EntityState.Modified;
+                    donHang.TrangThai = "Đã hủy";
+                    data.Entry(donHang).State = EntityState.Modified;
                     data.SaveChanges();
                 }
 
