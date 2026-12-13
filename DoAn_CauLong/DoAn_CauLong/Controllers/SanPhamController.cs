@@ -55,13 +55,13 @@ namespace DoAn_CauLong.Controllers
             var chieuDaiOptions = TaoLuaChonLocChuoi(thongSoVot.Select(x => x.ChieuDai), chieuDai);
             var sucCangOptions = TaoLuaChonLocChuoi(thongSoVot.Select(x => x.SucCang), sucCang);
 
-            var hangRelations = data.SanPhams.Where(x => !x.DaAn && x.MaHang.HasValue && x.MaLoai.HasValue)
+            var hangRelations = data.SanPhams.Where(x => !x.TrangThai && x.MaHang.HasValue && x.MaLoai.HasValue)
                 .Select(x => new { GiaTri = x.MaHang.Value, MaLoai = x.MaLoai.Value }).ToList();
-            var nhaCungCapRelations = data.SanPhams.Where(x => !x.DaAn && x.MaNhaCungCap.HasValue && x.MaLoai.HasValue)
+            var nhaCungCapRelations = data.SanPhams.Where(x => !x.TrangThai && x.MaNhaCungCap.HasValue && x.MaLoai.HasValue)
                 .Select(x => new { GiaTri = x.MaNhaCungCap.Value, MaLoai = x.MaLoai.Value }).ToList();
-            var mauRelations = data.ChiTietSanPhams.Where(x => x.SanPham != null && !x.SanPham.DaAn && x.MaMau.HasValue && x.SanPham.MaLoai.HasValue)
+            var mauRelations = data.ChiTietSanPhams.Where(x => x.SanPham != null && !x.SanPham.TrangThai && x.MaMau.HasValue && x.SanPham.MaLoai.HasValue)
                 .Select(x => new { GiaTri = x.MaMau.Value, MaLoai = x.SanPham.MaLoai.Value }).ToList();
-            var sizeRelations = data.ChiTietSanPhams.Where(x => x.SanPham != null && !x.SanPham.DaAn && x.MaSize.HasValue && x.SanPham.MaLoai.HasValue)
+            var sizeRelations = data.ChiTietSanPhams.Where(x => x.SanPham != null && !x.SanPham.TrangThai && x.MaSize.HasValue && x.SanPham.MaLoai.HasValue)
                 .Select(x => new { GiaTri = x.MaSize.Value, MaLoai = x.SanPham.MaLoai.Value }).ToList();
 
             ViewBag.FilterHangTypeMap = TaoBanDoLoai(hangRelations, x => x.GiaTri, x => x.MaLoai);
@@ -113,7 +113,7 @@ namespace DoAn_CauLong.Controllers
 
         public ActionResult Index(string loai = null, string hang = null, string ten = null)
         {
-            var query = data.SanPhams.Where(s => !s.DaAn).AsQueryable();
+            var query = data.SanPhams.Where(s => !s.TrangThai).AsQueryable();
 
             
             if (!string.IsNullOrEmpty(loai))
@@ -201,7 +201,7 @@ namespace DoAn_CauLong.Controllers
 
             // Tìm sản phẩm có tên chứa từ khóa, hoặc hãng chứa từ khóa, hoặc loại chứa từ khóa
             var results = data.SanPhams
-                .Where(s => !s.DaAn && (s.TenSanPham.ToLower().Contains(key)
+                .Where(s => !s.TrangThai && (s.TenSanPham.ToLower().Contains(key)
                             || s.Hang.TenHang.ToLower().Contains(key)
                             || s.LoaiSanPham.TenLoai.ToLower().Contains(key)))
                 .OrderByDescending(s => s.NgayTao)
@@ -220,7 +220,7 @@ namespace DoAn_CauLong.Controllers
             string[] chieuDai, string[] sucCang, string sapXepGia, bool khuyenMai = false, bool conHang = false)
         {
             if (string.IsNullOrWhiteSpace(sapXepGia)) sapXepGia = "new";
-            var query = data.SanPhams.Where(sp => !sp.DaAn).AsQueryable();
+            var query = data.SanPhams.Where(sp => !sp.TrangThai).AsQueryable();
             if (!string.IsNullOrWhiteSpace(keyword))
             {
                 var tuKhoa = keyword.Trim().ToLower();
@@ -304,7 +304,7 @@ namespace DoAn_CauLong.Controllers
 
             var products = data.SanPhams
                 .Include(s => s.KhuyenMai)
-                .Where(s => !s.DaAn && s.MaKhuyenMai.HasValue && promoIds.Contains(s.MaKhuyenMai.Value))
+                .Where(s => !s.TrangThai && s.MaKhuyenMai.HasValue && promoIds.Contains(s.MaKhuyenMai.Value))
                 .ToList();
 
             return View("~/Views/KhuyenMai/Index.cshtml", products);
@@ -332,7 +332,7 @@ namespace DoAn_CauLong.Controllers
 
             // 2. Lấy tất cả sản phẩm thuộc loại này
             var sanPhams = data.SanPhams
-                .Where(sp => !sp.DaAn && sp.MaLoai == maLoai)
+                .Where(sp => !sp.TrangThai && sp.MaLoai == maLoai)
                 .Include(sp => sp.LoaiSanPham) // Tùy chọn: Bao gồm thông tin loại nếu cần
                 .Include(sp => sp.KhuyenMai)
                 .ToList();

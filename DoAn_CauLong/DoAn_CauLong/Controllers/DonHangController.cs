@@ -120,7 +120,7 @@ namespace DoAn_CauLong.Controllers
                 return RedirectToAction("ViewCart", "Home");
             }
 
-            if (cartRawItems.Any(item => item.ChiTietSanPham?.SanPham?.DaAn == true))
+            if (cartRawItems.Any(item => item.ChiTietSanPham?.SanPham?.TrangThai == true))
             {
                 TempData["Error"] = "Giỏ hàng có sản phẩm đã ngừng kinh doanh. Vui lòng cập nhật giỏ hàng trước khi thanh toán.";
                 return RedirectToAction("ViewCart", "Home");
@@ -259,7 +259,7 @@ namespace DoAn_CauLong.Controllers
                 return RedirectToAction("ViewCart", "Home");
             }
 
-            if (cartItems.Any(item => item.ChiTietSanPham?.SanPham?.DaAn == true))
+            if (cartItems.Any(item => item.ChiTietSanPham?.SanPham?.TrangThai == true))
             {
                 TempData["Error"] = "Đơn hàng có sản phẩm đã ngừng kinh doanh, không thể đặt hàng.";
                 return RedirectToAction("ViewCart", "Home");
@@ -560,7 +560,7 @@ namespace DoAn_CauLong.Controllers
                 return RedirectToAction("Checkout");
             }
 
-            if (cartItems.Any(item => item.ChiTietSanPham?.SanPham?.DaAn == true))
+            if (cartItems.Any(item => item.ChiTietSanPham?.SanPham?.TrangThai == true))
             {
                 TempData["Error"] = "Đơn hàng có sản phẩm đã ngừng kinh doanh, không thể thanh toán.";
                 return RedirectToAction("ViewCart", "Home");

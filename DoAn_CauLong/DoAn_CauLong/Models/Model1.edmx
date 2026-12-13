@@ -169,7 +169,7 @@
           <Property Name="CoSize" Type="bit" />
           <Property Name="CoMau" Type="bit" />
           <Property Name="NgayTao" Type="datetime" />
-          <Property Name="DaAn" Type="bit" Nullable="false" />
+          <Property Name="TrangThai" Type="bit" Nullable="false" />
         </EntityType>
         <EntityType Name="Size">
           <Key>
@@ -757,7 +757,7 @@
           <Property Name="CoSize" Type="Boolean" />
           <Property Name="CoMau" Type="Boolean" />
           <Property Name="NgayTao" Type="DateTime" Precision="3" />
-          <Property Name="DaAn" Type="Boolean" Nullable="false" />
+          <Property Name="TrangThai" Type="Boolean" Nullable="false" />
           <NavigationProperty Name="ChiTietSanPhams" Relationship="Self.FK__ChiTietSa__MaSan__6A30C649" FromRole="SanPham" ToRole="ChiTietSanPham" />
           <NavigationProperty Name="Hang" Relationship="Self.FK__SanPham__MaHang__6477ECF3" FromRole="SanPham" ToRole="Hang" />
           <NavigationProperty Name="KhuyenMai" Relationship="Self.FK__SanPham__MaKhuye__6383C8BA" FromRole="SanPham" ToRole="KhuyenMai" />
@@ -1379,7 +1379,7 @@
                 <ScalarProperty Name="CoSize" ColumnName="CoSize" />
                 <ScalarProperty Name="CoMau" ColumnName="CoMau" />
                 <ScalarProperty Name="NgayTao" ColumnName="NgayTao" />
-                <ScalarProperty Name="DaAn" ColumnName="DaAn" />
+                <ScalarProperty Name="TrangThai" ColumnName="TrangThai" />
               </MappingFragment>
             </EntityTypeMapping>
           </EntitySetMapping>

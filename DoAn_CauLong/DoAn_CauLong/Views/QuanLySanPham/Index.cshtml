@@ -69,11 +69,11 @@
                 @* SỬA: Định dạng lại ngày tháng (giả sử NgayTao không null) *@
                 @(item.NgayTao?.ToString("dd/MM/yyyy"))
             </td>
-            <td>@(item.DaAn ? "Đã ẩn" : "Đang hiển thị")</td>
+            <td>@(item.TrangThai ? "Đã ẩn" : "Đang hiển thị")</td>
             <td>
                 @Html.ActionLink("Sửa", "Edit", new { id = item.MaSanPham }, new { @class = "btn btn-xs btn-outline-warning" })
                 @Html.ActionLink("Chi tiết", "Details", new { id = item.MaSanPham }, new { @class = "btn btn-xs btn-outline-info" })
-                @if (item.DaAn)
+                @if (item.TrangThai)
                 {
                     using (Html.BeginForm("KhoiPhuc", "QuanLySanPham", new { id = item.MaSanPham }, FormMethod.Post, new { style = "display:inline;" }))
                     {

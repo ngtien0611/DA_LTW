@@ -39,7 +39,7 @@ namespace DoAn_CauLong.Controllers
 
                     // 3. Cập nhật lại Session
                     int totalItems = data.GioHangs
-                                       .Where(g => g.MaKhachHang == maKhachHang && !g.ChiTietSanPham.SanPham.DaAn)
+                                       .Where(g => g.MaKhachHang == maKhachHang && !g.ChiTietSanPham.SanPham.TrangThai)
                                        .Sum(g => (int?)g.SoLuong) ?? 0;
                     Session["GioHangCount"] = totalItems;
                 }

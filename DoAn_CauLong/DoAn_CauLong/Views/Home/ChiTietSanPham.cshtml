@@ -490,6 +490,23 @@
                 </div>
             }
 
+            if (showVariantPicker)
+            {
+                <div class="option-selection">
+                    <h4>Chọn phiên bản:</h4>
+                    <div class="option-group" id="variant-options" data-option="variant">
+                        @for (var i = 0; i < Model.Variants.Count; i++)
+                        {
+                            var variant = Model.Variants[i];
+                            <button type="button" data-variant-id="@variant.MaChiTiet">
+                                @(String.IsNullOrWhiteSpace(variant.SKU) ? "Phiên bản " + (i + 1) : variant.SKU)
+                                · @((variant.GiaBan ?? Model.SanPham.GiaGoc ?? 0m).ToString("N0"))đ
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
+
             <div class="quantity-control">
                 <span>Số lượng:</span>
                 <input type="number" name="quantity" id="quantity-input" value="1" min="1" max="10">
@@ -679,22 +696,6 @@
             }
         }
 
-            if (showVariantPicker)
-            {
-                <div class="option-selection">
-                    <h4>Chọn phiên bản:</h4>
-                    <div class="option-group" id="variant-options" data-option="variant">
-                        @for (var i = 0; i < Model.Variants.Count; i++)
-                        {
-                            var variant = Model.Variants[i];
-                            <button type="button" data-variant-id="@variant.MaChiTiet">
-                                @(String.IsNullOrWhiteSpace(variant.SKU) ? "Phiên bản " + (i + 1) : variant.SKU)
-                                · @((variant.GiaBan ?? Model.SanPham.GiaGoc ?? 0m).ToString("N0"))đ
-                            </button>
-                        }
-                    </div>
-                </div>
-            }
     </div>
 </section>
 

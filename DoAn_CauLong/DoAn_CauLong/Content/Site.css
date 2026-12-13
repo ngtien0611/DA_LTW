@@ -601,6 +601,35 @@ footer {
     border-radius: 6px;
 }
 
+/* Keep the home page carousel image filling its frame at every desktop width. */
+#bannerCarousel,
+#bannerCarousel .carousel-inner,
+#bannerCarousel .carousel-item {
+    width: 100%;
+}
+
+#bannerCarousel .carousel-inner,
+#bannerCarousel .carousel-item {
+    height: 400px;
+}
+
+#bannerCarousel .carousel-item > .banner-img {
+    display: block;
+    width: 100% !important;
+    min-width: 100%;
+    max-width: none;
+    height: 100% !important;
+    object-fit: cover;
+    object-position: center center;
+}
+
+@media (max-width: 768px) {
+    #bannerCarousel .carousel-inner,
+    #bannerCarousel .carousel-item {
+        height: 220px;
+    }
+}
+
     .carousel-caption h3 {
         margin: 0 0 6px 0;
         font-weight: 700;
@@ -701,5 +730,66 @@ footer {
     .product-brands-grid {
         grid-template-columns: 1fr;
         gap: 18px;
+    }
+}
+
+/* Keep the shared header usable when the browser window is not maximized. */
+@media (max-width: 1100px) {
+    .header-top {
+        gap: 16px;
+        padding: 12px 16px;
+    }
+
+    .search-form {
+        max-width: 380px;
+    }
+
+    .header-actions {
+        gap: 12px;
+    }
+
+    .auth-btn {
+        padding-left: 14px;
+        padding-right: 14px;
+    }
+
+    .main-nav > ul > li > a {
+        padding-left: 16px;
+        padding-right: 16px;
+        font-size: 13px;
+        letter-spacing: .5px;
+    }
+}
+
+@media (max-width: 768px) {
+    .header-top {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .search-form.search-absolute {
+        order: 3;
+        flex: 1 0 100%;
+        max-width: none;
+    }
+
+    .header-actions {
+        margin-left: auto;
+    }
+
+    .main-nav ul {
+        width: 100%;
+        padding: 0 8px;
+    }
+
+    .main-nav li {
+        flex: 0 1 auto;
+    }
+
+    .main-nav > ul > li > a {
+        white-space: nowrap;
+        padding: 12px 10px;
+        font-size: 12px;
+        letter-spacing: 0;
     }
 }

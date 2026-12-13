@@ -11,9 +11,12 @@
     /* CSS CŨ: Vẫn giữ nguyên để luân phiên trái phải */
     .category {
         display: flex;
-        gap: 40px;
-        margin: 60px 0;
-        align-items: center;
+        gap: 24px;
+        max-width: 1150px;
+        width: 100%;
+        margin: 60px auto;
+        align-items: stretch;
+        min-width: 0;
     }
 
         .category.left .image-block {
@@ -33,15 +36,28 @@
         }
 
     .image-block img {
-        width: 360px;
-        height: auto; /* Thêm height: auto để hình ảnh không bị méo */
+        display: block;
+        width: 100%;
+        height: 100%;
         border-radius: 12px;
         object-fit: cover;
+    }
+
+    .image-block {
+        flex: 0 0 350px;
+        min-width: 0;
+        width: 350px;
+        aspect-ratio: 9 / 16;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        align-self: flex-start;
     }
 
     /* CSS MỚI/CẬP NHẬT: Cho bố cục sản phẩm 3 cột (tối đa 6 sản phẩm) */
     .product-block {
         flex-grow: 1; /* Cho phép khối sản phẩm chiếm không gian còn lại */
+        min-width: 0;
     }
 
     .header-row {
@@ -54,9 +70,9 @@
     /* Điều chỉnh cho khối chứa tất cả sản phẩm */
     .grid {
         display: grid;
-        /* Giảm tỉ lệ chiều rộng của card, bạn có thể thử 4 cột hoặc điều chỉnh tỉ lệ */
-        grid-template-columns: repeat(3, 300px); /* Giữ 3 cột để cân đối với hình đại diện */
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 15px; /* Giảm khoảng cách giữa các card */
+        min-width: 0;
     }
 
     /* Điều chỉnh cho từng sản phẩm */
@@ -70,6 +86,7 @@
         box-shadow: 0 2px 8px rgba(0,0,0,0.06);
         transition: transform 0.2s ease, box-shadow 0.2s ease;
         position: relative; /* for badge */
+        min-width: 0;
     }
 
         /* Điều chỉnh hình ảnh sản phẩm */
@@ -143,6 +160,37 @@
         font-weight: 700;
         font-size: 12px;
     }
+
+    @@media (max-width: 1100px) {
+        .category { gap: 18px; }
+        .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @@media (max-width: 768px) {
+        .category {
+            flex-direction: column;
+            align-items: stretch;
+            margin: 32px 0;
+            max-width: 100%;
+        }
+
+        .category.left .image-block,
+        .category.right .image-block,
+        .category.left .product-block,
+        .category.right .product-block { order: initial; }
+
+        .image-block {
+            flex: 0 0 auto;
+            width: min(100%, 250px);
+            aspect-ratio: 9 / 16;
+            align-self: center;
+        }
+        .header-row { gap: 12px; flex-wrap: wrap; }
+    }
+
+    @@media (max-width: 480px) {
+        .grid { grid-template-columns: minmax(0, 1fr); }
+    }
 </style>
 @{
     int index = 0;
@@ -191,7 +239,7 @@ else
             <div class="image-block">
                 <img src="@hinhAnhDaChon"
                      onerror="this.onerror=null;this.src='@defaultCategory';"
-                     alt="Quảng cáo @tenLoai" style="width:max();height:780px" />
+                     alt="Quảng cáo @tenLoai" />
             </div>
 
             <div class="product-block">
@@ -263,3 +311,54 @@ else
         index++;
     }
 }
+
+<script>
+    (function () {
+        var mobileLayout = window.matchMedia("(max-width: 768px)");
+        var categories = document.querySelectorAll(".category");
+
+        function resizeCategoryBanners() {
+            categories.forEach(function (category) {
+                var banner = category.querySelector(".image-block");
+                var products = category.querySelector(".product-block");
+                var productGrid = category.querySelector(".grid");
+                var categoryTitle = category.querySelector(".header-row h2");
+                if (!banner || !products || !productGrid || !categoryTitle) return;
+
+                if (mobileLayout.matches) {
+                    banner.style.removeProperty("height");
+                    banner.style.removeProperty("width");
+                    banner.style.removeProperty("flex-basis");
+                    banner.style.removeProperty("margin-top");
+                    return;
+                }
+
+                var categoryTop = category.getBoundingClientRect().top;
+                var titleTop = categoryTitle.getBoundingClientRect().top;
+                var productBottom = productGrid.getBoundingClientRect().bottom;
+                var topOffset = titleTop - categoryTop;
+                var height = productBottom - titleTop;
+                if (height <= 0) return;
+
+                var width = height * 9 / 16;
+                banner.style.marginTop = topOffset + "px";
+                banner.style.height = height + "px";
+                banner.style.width = width + "px";
+                banner.style.flexBasis = width + "px";
+            });
+        }
+
+        var resizeObserver = new ResizeObserver(function () {
+            window.requestAnimationFrame(resizeCategoryBanners);
+        });
+
+        categories.forEach(function (category) {
+            var products = category.querySelector(".product-block");
+            if (products) resizeObserver.observe(products);
+        });
+
+        window.addEventListener("resize", resizeCategoryBanners);
+        window.addEventListener("load", resizeCategoryBanners);
+        resizeCategoryBanners();
+    })();
+</script>

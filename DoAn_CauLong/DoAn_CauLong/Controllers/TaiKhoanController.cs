@@ -56,7 +56,7 @@ namespace DoAn_CauLong.Controllers
                     {
                         // Đếm tổng số lượng sản phẩm trong giỏ của khách hàng
                         cartCount = data.GioHangs
-                .Where(g => g.MaKhachHang == khachHang.MaKhachHang && !g.ChiTietSanPham.SanPham.DaAn)
+                .Where(g => g.MaKhachHang == khachHang.MaKhachHang && !g.ChiTietSanPham.SanPham.TrangThai)
                 .Sum(g => (int?)g.SoLuong) ?? 0;
                     }
                     Session["GioHangCount"] = cartCount;
