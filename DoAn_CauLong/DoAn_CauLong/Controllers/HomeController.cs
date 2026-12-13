@@ -20,7 +20,7 @@ namespace DoAn_CauLong.Controllers
         public ActionResult Index()
         {
             var sp = data.SanPhams
-                         .Where(s => !s.DaAn)
+                         .Where(s => !s.TrangThai)
                          .Include(s => s.LoaiSanPham)
                          .Include(s => s.Hang)
                          .Include(s => s.KhuyenMai)
@@ -38,7 +38,7 @@ namespace DoAn_CauLong.Controllers
         {
             // 1. Lấy thông tin sản phẩm cơ bản
             var sanPham = data.SanPhams
-                .Where(sp => !sp.DaAn)
+                .Where(sp => !sp.TrangThai)
                 .Include(sp => sp.Hang)
                 .Include(sp => sp.LoaiSanPham)
                 .Include(sp => sp.KhuyenMai)
@@ -86,7 +86,7 @@ namespace DoAn_CauLong.Controllers
             int? maHangSanPham = sanPham.MaHang;
             var relatedByCategory = maLoaiSanPham.HasValue
                 ? data.SanPhams
-                    .Where(sp => !sp.DaAn && sp.MaSanPham != id && sp.MaLoai == maLoaiSanPham)
+                    .Where(sp => !sp.TrangThai && sp.MaSanPham != id && sp.MaLoai == maLoaiSanPham)
                     .Include(sp => sp.KhuyenMai)
                     .Include(sp => sp.Hang)
                     .OrderByDescending(sp => sp.NgayTao)
@@ -139,7 +139,7 @@ namespace DoAn_CauLong.Controllers
 
                 // 2. Kiểm tra tồn kho
                 var productVariant = data.ChiTietSanPhams.Find(chiTietId);
-                if (productVariant == null || data.SanPhams.Any(sp => sp.MaSanPham == productVariant.MaSanPham && sp.DaAn))
+                if (productVariant == null || data.SanPhams.Any(sp => sp.MaSanPham == productVariant.MaSanPham && sp.TrangThai))
                 {
                     TempData["Error"] = "Sản phẩm không tồn tại hoặc đã ngừng kinh doanh.";
                     return Redirect(Request.UrlReferrer?.ToString() ?? Url.Action("Index"));
@@ -207,7 +207,7 @@ namespace DoAn_CauLong.Controllers
         public ActionResult BuyNow(int chiTietId, int quantity)
         {
             var variant = data.ChiTietSanPhams.Include(c => c.SanPham).FirstOrDefault(c => c.MaChiTiet == chiTietId);
-            if (variant == null || variant.SanPham == null || variant.SanPham.DaAn || quantity < 1 || quantity > (variant.SoLuongTon ?? 0))
+            if (variant == null || variant.SanPham == null || variant.SanPham.TrangThai || quantity < 1 || quantity > (variant.SoLuongTon ?? 0))
             {
                 TempData["Error"] = "Sản phẩm không tồn tại hoặc không đủ số lượng.";
                 return RedirectToAction("ChiTietSanPham", new { id = variant?.MaSanPham ?? 0 });
@@ -238,7 +238,7 @@ namespace DoAn_CauLong.Controllers
                 .Include(g => g.ChiTietSanPham.SanPham.KhuyenMai) // Dòng này cực kỳ quan trọng
                 .Include(g => g.ChiTietSanPham.MauSac)
                 .Include(g => g.ChiTietSanPham.Size)
-                .Where(g => g.MaKhachHang == maKhachHang && !g.ChiTietSanPham.SanPham.DaAn)
+                .Where(g => g.MaKhachHang == maKhachHang && !g.ChiTietSanPham.SanPham.TrangThai)
                 .OrderByDescending(g => g.NgayThem)
                 .ToList();
 
@@ -356,7 +356,7 @@ namespace DoAn_CauLong.Controllers
         private void UpdateCartCountInSession(int maKhachHang)
         {
             int totalItems = data.GioHangs
-                         .Where(g => g.MaKhachHang == maKhachHang && !g.ChiTietSanPham.SanPham.DaAn)
+                         .Where(g => g.MaKhachHang == maKhachHang && !g.ChiTietSanPham.SanPham.TrangThai)
                          .Sum(g => (int?)g.SoLuong) ?? 0;
 
             Session["GioHangCount"] = totalItems;

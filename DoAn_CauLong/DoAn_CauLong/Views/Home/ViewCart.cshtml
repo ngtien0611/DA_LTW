@@ -89,8 +89,8 @@ else
         }
 
         inputElement.disabled = true;
-        messageElement.textContent = 'Đang cập nhật...';
-        messageElement.className = 'small mt-2 text-muted';
+        messageElement.textContent = '';
+        messageElement.className = 'small mt-2';
 
         try {
             const body = new URLSearchParams({
@@ -117,8 +117,6 @@ else
             inputElement.value = result.soLuong;
             inputElement.closest('tr').querySelector('.cart-line-total').textContent = result.thanhTien;
             document.getElementById('cart-total').textContent = result.tongTien;
-            messageElement.textContent = 'Đã cập nhật số lượng.';
-            messageElement.className = 'small mt-2 text-success';
         } catch (error) {
             inputElement.value = previousQuantity;
             messageElement.textContent = 'Không kết nối được máy chủ. Vui lòng thử lại.';

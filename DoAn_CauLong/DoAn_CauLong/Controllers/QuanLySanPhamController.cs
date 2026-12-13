@@ -180,6 +180,9 @@ namespace DoAn_CauLong.Controllers
                 string anhMoiDaLuu = null;
                 try
                 {
+                    // Trạng thái ẩn chỉ được thay đổi bằng chức năng xóa/khôi phục.
+                    sanPham.TrangThai = sanPhamHienTai.TrangThai;
+
                     // Giữ ảnh đang dùng nếu người dùng không chọn ảnh thay thế.
                     sanPham.HinhAnhDaiDien = sanPhamHienTai.HinhAnhDaiDien;
 
@@ -397,7 +400,7 @@ namespace DoAn_CauLong.Controllers
             if (sanPham == null)
                 return HttpNotFound();
 
-            sanPham.DaAn = true;
+            sanPham.TrangThai = true;
             data.SaveChanges();
             TempData["ThongBaoXoaSanPham"] = "Đã xóa sản phẩm.";
             return RedirectToAction("Index");
@@ -411,7 +414,7 @@ namespace DoAn_CauLong.Controllers
             if (sanPham == null)
                 return HttpNotFound();
 
-            sanPham.DaAn = false;
+            sanPham.TrangThai = false;
             data.SaveChanges();
             TempData["ThongBaoXoaSanPham"] = "Đã khôi phục sản phẩm và hiển thị lại trên cửa hàng.";
             return RedirectToAction("Index");
