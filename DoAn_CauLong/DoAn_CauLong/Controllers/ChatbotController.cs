@@ -64,7 +64,59 @@ namespace DoAn_CauLong.Controllers
                 }
 
                 // --- BƯỚC 2: LỌC DỮ LIỆU SẢN PHẨM ---
-                var query = db.SanPhams.Where(p => !p.TrangThai).AsEnumerable();
+                var catalog = db.SanPhams.Where(p => !p.TrangThai);
+                var searchText = Regex.Replace(messageLower, @"\bli[\s-]*ning\b", "lining");
+                var brandIds = new System.Collections.Generic.List<int>();
+                foreach (var brand in db.Hangs.Select(h => new { h.MaHang, h.TenHang }).ToList())
+                {
+                    var name = Regex.Replace(brand.TenHang.ToLowerInvariant().Trim(), @"\bli[\s-]*ning\b", "lining");
+                    var pattern = @"(?<!\w)" + Regex.Escape(name) + @"(?!\w)";
+                    if (name.Length > 0 && Regex.IsMatch(searchText, pattern))
+                    {
+                        brandIds.Add(brand.MaHang);
+                        searchText = Regex.Replace(searchText, pattern, " ");
+                    }
+                }
+                if (brandIds.Count > 0)
+                {
+                    catalog = catalog.Where(p => p.MaHang.HasValue && brandIds.Contains(p.MaHang.Value));
+                    var remainingText = Regex.Replace(searchText, @"\b(tất cả|sản phẩm|thương hiệu|của|hãng|xem|cho|mình)\b", " ");
+                    if (!Regex.IsMatch(remainingText, @"[\p{L}\p{N}]"))
+                    {
+                        var items = catalog.OrderBy(p => p.TenSanPham).ThenBy(p => p.MaSanPham)
+                            .Select(p => new { p.TenSanPham, p.GiaGoc, Ton = p.ChiTietSanPhams.Sum(ct => ct.SoLuongTon) ?? 0 })
+                            .ToList();
+                        var reply = new StringBuilder(items.Count == 0
+                            ? "Hãng này hiện chưa có sản phẩm nào trong danh mục."
+                            : $"Có {items.Count} sản phẩm trong danh mục:");
+                        foreach (var item in items)
+                            reply.AppendFormat("\n• {0} — {1:N0}đ (tồn kho: {2})", item.TenSanPham, item.GiaGoc, item.Ton);
+                        return Json(new { success = true, reply = reply.ToString() });
+                    }
+                }
+
+                const string accessoryPattern = @"\b(phụ kiện|túi(?: đựng vợt| vợt)?|ba ?lô|ba ?lo|quấn cán|băng (?:cổ )?tay)\b";
+                const string clothingPattern = @"\b(quần áo|áo quần|trang phục|áo|quần)\b";
+                var accessory = Regex.Match(searchText, accessoryPattern);
+                var clothing = Regex.Match(searchText, clothingPattern);
+                if (accessory.Success || clothing.Success)
+                {
+                    bool accessories = accessory.Success;
+                    bool clothes = clothing.Success;
+                    catalog = catalog.Where(p =>
+                        (accessories && p.LoaiSanPham.TenLoai.Contains("Phụ kiện")) ||
+                        (clothes && p.LoaiSanPham.TenLoai.Contains("Áo quần")));
+
+                    // Tên nhóm không nhất thiết xuất hiện trong tên từng sản phẩm.
+                    searchText = Regex.Replace(searchText, @"\b(phụ kiện|quần áo|áo quần|trang phục|cầu lông|thể thao)\b", " ");
+                    searchText = Regex.Replace(searchText, @"\b(ba ?lô|ba lo)\b", "balo");
+                    searchText = Regex.Replace(searchText, @"\btúi (?:đựng )?vợt\b", "túi");
+                    searchText = Regex.Replace(searchText, @"\bbăng (?:cổ )?tay\b", "băng");
+                }
+                else if (Regex.IsMatch(searchText, @"\bvợt\b"))
+                    catalog = catalog.Where(p => p.LoaiSanPham.TenLoai.Contains("Vợt"));
+
+                var query = catalog.AsEnumerable();
 
                 if (maxPrice.HasValue)
                     query = query.Where(p => p.GiaGoc.HasValue && p.GiaGoc.Value <= maxPrice.Value);
@@ -73,8 +125,8 @@ namespace DoAn_CauLong.Controllers
                     query = query.Where(p => p.GiaGoc.HasValue && p.GiaGoc.Value >= minPrice.Value);
 
                 // Loại stopWords — BỎ "trên" ra khỏi danh sách để không mất từ khóa
-                string[] stopWords = { "dưới", "trên", "tầm", "khoảng", "triệu", "tr", "đồng", "giá", "muốn", "tìm", "mua", "cần", "tư", "vấn", "từ", "đến", "cho", "tôi", "mình", "bạn", "có", "không", "nào", "và", "của", "là" };
-                var keywords = messageLower.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                string[] stopWords = { "dưới", "trên", "tầm", "khoảng", "triệu", "tr", "đồng", "giá", "muốn", "tìm", "mua", "cần", "tư", "vấn", "từ", "đến", "cho", "tôi", "mình", "bạn", "có", "không", "nào", "và", "của", "là", "shop", "còn", "những", "gì", "xem", "loại" };
+                var keywords = Regex.Matches(searchText, @"[\p{L}\p{N}]+").Cast<Match>().Select(m => m.Value)
                                            .Where(w => !stopWords.Contains(w) && !Regex.IsMatch(w, @"^\d+$"))
                                            .ToArray();
 
