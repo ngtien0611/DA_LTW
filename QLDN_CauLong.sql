@@ -1032,7 +1032,7 @@ AS
 BEGIN
     IF EXISTS (
         SELECT Email
-        FROM TaiKhoan
+        FROM TaiKhoans
         WHERE Email IN (SELECT Email FROM inserted)
         GROUP BY Email
         HAVING COUNT(*) > 1

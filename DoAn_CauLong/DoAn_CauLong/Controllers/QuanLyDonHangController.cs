@@ -98,20 +98,38 @@ namespace DoAn_CauLong.Controllers
             }
 
             string trangThaiCu = donHang.TrangThai;
+            bool laDonMoMoThat = (donHang.GhiChu ?? "").Contains("(Thanh toán qua MoMo)");
+            bool laMoMo = laDonMoMoThat || (donHang.GhiChu ?? "").Contains("(Thanh toán MoMo mô phỏng)");
+            if (laMoMo && !(
+                (trangThaiCu == "Chờ xác nhận" && trangThaiMoi == "Đang xử lý") ||
+                (trangThaiCu == "Đang xử lý" && trangThaiMoi == "Đang giao hàng") ||
+                (trangThaiCu == "Đang giao hàng" && trangThaiMoi == "Đã hoàn thành") ||
+                (trangThaiMoi == "Đã hủy" && new[] { "Chờ thanh toán MoMo", "Chờ xác nhận",
+                    "Yêu cầu hủy", "Đang xử lý", "Đang giao hàng" }.Contains(trangThaiCu))))
+            {
+                TempData["Error"] = "Trạng thái đơn MoMo không phù hợp. Hãy kiểm tra lại đơn hàng.";
+                return RedirectToAction("Details", new { id });
+            }
 
-           
-            // CASE 1: XÁC NHẬN ĐƠN (tồn kho đã được giữ khi checkout)
-           
             if (trangThaiCu == "Chờ xác nhận" && trangThaiMoi == "Đang xử lý")
             {
                 using (var transaction = data.Database.BeginTransaction())
                 {
                     try
                     {
-                        donHang.TrangThai = trangThaiMoi;
-                        data.Entry(donHang).State = EntityState.Modified;
-
-                        data.SaveChanges();
+                        DoiTrangThai(id, trangThaiCu, trangThaiMoi);
+                        if (laDonMoMoThat)
+                        {
+                            // MoMo qua cổng chưa giữ kho khi thanh toán.
+                            foreach (var item in donHang.ChiTietDonHangs)
+                            {
+                                var soLuong = item.SoLuong ?? 0;
+                                if (soLuong <= 0 || data.Database.ExecuteSqlCommand(
+                                    "UPDATE dbo.ChiTietSanPham SET SoLuongTon=SoLuongTon-@p0 WHERE MaChiTiet=@p1 AND SoLuongTon>=@p0",
+                                    soLuong, item.MaChiTietSanPham) != 1)
+                                    throw new InvalidOperationException("Không đủ tồn kho. Vui lòng kiểm tra đơn đã thanh toán.");
+                            }
+                        }
                         transaction.Commit();
                         TempData["Success"] = "Đã xác nhận đơn hàng.";
                     }
@@ -133,30 +151,20 @@ namespace DoAn_CauLong.Controllers
                 {
                     try
                     {
-                        // COD/QR được trừ kho khi checkout; MoMo thật chưa trừ kho tại bước khởi tạo.
-                        bool laDonMoMoThat = (donHang.GhiChu ?? string.Empty).IndexOf("(Thanh toán qua MoMo)", StringComparison.OrdinalIgnoreCase) >= 0;
-                        bool laDonMoMoMoPhongChuaThanhToan = trangThaiCu == "Chờ xác nhận"
-                            && (donHang.GhiChu ?? string.Empty).IndexOf("(Thanh toán MoMo mô phỏng)", StringComparison.OrdinalIgnoreCase) >= 0;
-                        if (!laDonMoMoThat && !laDonMoMoMoPhongChuaThanhToan)
+                        DoiTrangThai(id, trangThaiCu, trangThaiMoi);
+                        // MoMo mô phỏng đã trừ kho khi khách xác nhận thanh toán.
+                        bool daTruKho = !laDonMoMoThat || trangThaiCu == "Đang xử lý" || trangThaiCu == "Đang giao hàng";
+                        if (daTruKho)
                         {
                             foreach (var item in donHang.ChiTietDonHangs)
                             {
-                                var ctsp = data.ChiTietSanPhams.Find(item.MaChiTietSanPham);
-                                if (ctsp != null)
-                                {
-                                    ctsp.SoLuongTon = (ctsp.SoLuongTon ?? 0) + (item.SoLuong ?? 0);
-                                    data.Entry(ctsp).State = EntityState.Modified;
-                                }
+                                data.Database.ExecuteSqlCommand(
+                                    "UPDATE dbo.ChiTietSanPham SET SoLuongTon=ISNULL(SoLuongTon,0)+@p0 WHERE MaChiTiet=@p1",
+                                    item.SoLuong ?? 0, item.MaChiTietSanPham);
                             }
                         }
-
-                        // Cập nhật trạng thái đơn
-                        donHang.TrangThai = trangThaiMoi;
-                        data.Entry(donHang).State = EntityState.Modified;
-
-                        data.SaveChanges();
                         transaction.Commit();
-                        TempData["Success"] = "Đã hủy đơn hàng và hoàn trả tồn kho.";
+                        TempData["Success"] = daTruKho ? "Đã hủy đơn hàng và hoàn trả tồn kho." : "Đã hủy đơn hàng.";
                     }
                     catch (Exception ex)
                     {
@@ -173,9 +181,7 @@ namespace DoAn_CauLong.Controllers
             {
                 try
                 {
-                    donHang.TrangThai = trangThaiMoi;
-                    data.Entry(donHang).State = EntityState.Modified;
-                    data.SaveChanges();
+                    DoiTrangThai(id, trangThaiCu, trangThaiMoi);
                     TempData["Success"] = "Cập nhật trạng thái thành công!";
                 }
                 catch (Exception ex)
@@ -186,6 +192,14 @@ namespace DoAn_CauLong.Controllers
 
             // Quay lại trang chi tiết vừa cập nhật
             return RedirectToAction("Details", new { id = id });
+        }
+
+        private void DoiTrangThai(int id, string trangThaiCu, string trangThaiMoi)
+        {
+            if (data.Database.ExecuteSqlCommand(
+                "UPDATE dbo.DonHang SET TrangThai=@p0 WHERE MaDonHang=@p1 AND TrangThai=@p2",
+                trangThaiMoi, id, trangThaiCu) != 1)
+                throw new InvalidOperationException("Đơn hàng đã thay đổi. Hãy tải lại trang.");
         }
 
         protected override void Dispose(bool disposing)
