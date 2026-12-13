@@ -50,7 +50,6 @@ namespace DoAn_CauLong.Controllers
             if (!Equals(Session["MaQuyen"], 3)) return new HttpStatusCodeResult(403);
             if (!denMaTinNhan.HasValue || denMaTinNhan.Value <= 0) return new HttpStatusCodeResult(400);
 
-            // Chỉ ẩn đến tin đã hiển thị, giữ lại tin mới đến trong lúc xác nhận.
             int updated = data.Database.ExecuteSqlCommand(@"
                 UPDATE dbo.TaiKhoan SET DaAnDenMaTinNhan = @p1
                 WHERE MaTaiKhoan = @p0 AND MaQuyen = 3 AND TrangThai = 0

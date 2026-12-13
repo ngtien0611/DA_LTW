@@ -23,7 +23,7 @@
             <i class="glyphicon glyphicon-remove-sign" style="font-size: 50px;"></i>
             <h3>@ViewBag.Message</h3>
             <p>@ViewBag.Description</p>
-            <p>Đơn hàng của bạn đã được lưu với trạng thái "Đã hủy".</p>
+            <p>Trạng thái đơn hàng: @ViewBag.TrangThai</p>
 
             <br />
             <a href="@Url.Action("Index", "Home")" class="btn btn-primary">Về trang chủ</a>

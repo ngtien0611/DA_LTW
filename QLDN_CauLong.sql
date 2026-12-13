@@ -706,9 +706,6 @@ VALUES
 (50, N'Cân bằng', '4U (80-84g)', N'Trung bình', '675mm', '20-28 lbs');
 GO
 
--- =====================================
--- Hào
--- =====================================
 CREATE PROCEDURE ThemDonHang
     @MaKhachHang INT,
     @DiaChi NVARCHAR(255),
@@ -790,9 +787,6 @@ BEGIN
 END;
 GO
 
--- =====================================
--- Trúc
--- =====================================
 CREATE PROCEDURE ThemSanPhamKhuyenMai
     @TenSanPham NVARCHAR(100),
     @MoTa NVARCHAR(MAX),
@@ -1009,9 +1003,6 @@ BEGIN
 END
 GO
 
--- =====================================
--- Uyên
--- =====================================
 CREATE PROCEDURE ThemTaiKhoanMoi
     @TenDangNhap VARCHAR(50),
     @MatKhau VARCHAR(255),
@@ -1041,7 +1032,7 @@ AS
 BEGIN
     IF EXISTS (
         SELECT Email
-        FROM TaiKhoan
+        FROM TaiKhoans
         WHERE Email IN (SELECT Email FROM inserted)
         GROUP BY Email
         HAVING COUNT(*) > 1
@@ -1053,9 +1044,6 @@ BEGIN
 END
 GO
 
--- =====================================
--- Tiên
--- =====================================
 CREATE PROCEDURE THEMPHANHOI
     @NoiDung NVARCHAR(300),
     @DanhGia INT,
